@@ -1,0 +1,10 @@
+{
+  "name": "isle-tycoon",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A tropical property-trading board game for 2-4 players, human or bot.",
+  "scripts": {
+    "dev": "npx --yes serve public -l 3000",
+    "deploy": "npx --yes vercel --prod"
+  }
+}
