@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Isle Tycoon</title>
-<meta name="claude:search" content="Isle Tycoon is an original property-trading board game set in a tropical archipelago. Two to four players, human or computer, roll dice around a ring of islands, buy them, build villas and resorts, trade, mortgage and auction until one tycoon is left. The board sits on a deep ocean with sand-coloured tiles, ferries, lighthouses, a reef and a kraken. It is a turn-based dice and real-estate game in the same family as classic family trading games.">
+<meta name="claude:search" content="Isle Tycoon is an original property-trading board game set in a tropical archipelago. Two to four players, human or computer, roll dice around a ring of islands, buy them, build villas and resorts, trade, mortgage and auction until one tycoon is left, on one device or online with friends. The board sits on a deep ocean with sand-coloured tiles, ferries, lighthouses, a reef and a kraken. It is a turn-based dice and real-estate game in the same family as classic family trading games.">
 <meta name="description" content="Buy islands, build villas and resorts, trade and auction until one tycoon is left. 2-4 players, human or bot.">
 <meta name="theme-color" content="#06293b">
 <meta property="og:title" content="Isle Tycoon">
@@ -133,7 +133,25 @@ summary{cursor:pointer;font-weight:900}
 .card b{display:block;font-family:"Lilita One";font-weight:400;font-size:20px;color:#d8542f}
 .win{font-family:"Lilita One";font-size:clamp(26px,5cqi,44px);color:var(--sun)}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+#toast{position:fixed;left:50%;bottom:20px;translate:-50% 0;background:var(--coral);color:#fff;font-weight:800;padding:12px 18px;border-radius:12px;z-index:60;opacity:0;pointer-events:none;transition:opacity .2s;max-width:calc(100% - 32px);text-align:center}
+#toast.show{opacity:1}
+.seats{display:flex;flex-direction:column;gap:6px;width:100%}
+.lseat{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.08);border-radius:10px;padding:4px 6px 4px 4px;text-align:left}
+.lseat .pawn{position:static;translate:none;width:32px;height:32px;min-width:0;min-height:0;border-width:2px}
+.lseat b{flex:1;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lseat button{min-height:36px;font-size:14px;padding:0 10px}
+#act input{min-height:40px}
+#board.lobby .dice,#board.lobby .logo{display:none}
+#center{overflow:auto}
+.onl{margin-top:14px;padding:14px;border-radius:14px;background:#fff6e0}
+.onl h3{font-size:22px;color:#d8542f;margin-bottom:4px}
+.onl p{margin:4px 0 10px;font-weight:700}
+.onl .row{margin-top:8px}
+.onl input{width:9em;text-transform:uppercase}
+.live{display:inline-block;width:9px;height:9px;border-radius:50%;background:#3ddc97;margin-left:4px;vertical-align:middle}
+.live.away{background:#7c8f99}
 </style>
+<script src="config.js"></script>
 </head>
 <body>
 <header>
@@ -150,6 +168,7 @@ summary{cursor:pointer;font-weight:900}
     <div class="panel"><h3>Captain's log</h3><ul id="log"></ul></div>
   </aside>
 </div>
+<div id="toast" role="status"></div>
 <div class="ov" id="ov"><div class="modal" id="modal"></div></div>
 
 <script>
@@ -233,6 +252,7 @@ function rc(i){
 
 /* ---------- state ---------- */
 const KEY='isle-tycoon-v1';
+const VIS={};
 let S=null,busy=false,sound=true,fast=false,botT=0,saved=null,turbo=false;
 const sleep=ms=>new Promise(r=>setTimeout(r,turbo?0:fast?ms*.45:ms));
 const cur=()=>S.players[S.turn];
@@ -297,20 +317,21 @@ function render(){
   el.querySelector('.bld').innerHTML=o&&o.l?(o.l===4?RESORT:VILLA.repeat(o.l)):'';
  });
  face($('#d0'),S.dice[0]);face($('#d1'),S.dice[1]);
+ $('#board').classList.toggle('lobby',S.phase==='lobby');
  const p=cur();
- $('#turn').innerHTML=S.phase==='over'?'':`<div class="turn"><span class="pawn" style="--pc:${PCOL[p.id]};position:static;translate:none;background:${PCOL[p.id]}">${tok(p.tok,PCOL[p.id])}</span>${p.name==='You'?'Your':esc(p.name)+'&#39;s'} turn</div>`;
+ $('#turn').innerHTML=S.phase==='over'||S.phase==='lobby'?'':`<div class="turn"><span class="pawn" style="--pc:${PCOL[p.id]};position:static;translate:none;background:${PCOL[p.id]}">${tok(p.tok,PCOL[p.id])}</span>${p.name==='You'?'Your':esc(p.name)+'&#39;s'} turn</div>`;
  renderAct();
  $('#players').innerHTML=S.players.map(q=>{
   const props=ownedBy(q.id);
   return `<div class="pl ${q.id===S.turn&&S.phase!=='over'?'now':''} ${q.out?'out':''}">
    <span class="pawn" style="background:${PCOL[q.id]}">${tok(q.tok,PCOL[q.id])}</span>
-   <div><div class="nm">${esc(q.name)}</div><div class="tag">${q.out?'Sunk':(q.bot?'Bot':'Human')+' · worth '+money(worth(q))}${q.reef?' · on the Reef':''}${q.raft?' · '+q.raft+' life raft'+(q.raft>1?'s':''):''}</div></div>
+   <div><div class="nm">${esc(q.name)}${NET.on&&q.cid===NET.cid?' (you)':''}${NET.on&&q.cid&&!q.out?`<span class="live ${NET.present.includes(q.cid)?'':'away'}" title="${NET.present.includes(q.cid)?'Online':'Away'}"></span>`:''}</div><div class="tag">${q.out?'Sunk':(q.bot?'Bot':'Human')+' · worth '+money(worth(q))}${q.reef?' · on the Reef':''}${q.raft?' · '+q.raft+' life raft'+(q.raft>1?'s':''):''}</div></div>
    <div class="cash">${q.out?'—':money(q.cash)}</div>
    ${props.length?`<div class="chips">${props.map(i=>`<button class="chip ${S.own[i].m?'m':''} ${S.own[i].l?'l':''}" data-i="${i}" title="${T[i].n}" aria-label="${T[i].n}" style="background:${T[i].g?GC[T[i].g]:T[i].t==='ferry'?'#fbf0d6':'#ffe27a'}"></button>`).join('')}</div>`:''}
   </div>`}).join('');
  $('#log').innerHTML=S.log.slice(0,40).map(m=>`<li>${esc(m)}</li>`).join('');
  placeTokens();
- if(!busy){saved=JSON.stringify(S);try{localStorage.setItem(KEY,saved)}catch(e){}}
+ if(!busy){saved=JSON.stringify(S);if(NET.on)netSync();else try{localStorage.setItem(KEY,saved)}catch(e){}}
  schedule();
 }
 
@@ -325,17 +346,18 @@ function deed(i){
 }
 
 function renderAct(){
- const a=$('#act'),p=cur(),ph=S.phase;
- const human=!p.bot;
+ const a=$('#act'),p=cur(),ph=S.phase,me=canAct(),who=actor();
  let h='';
- if(ph==='over'){const w=S.players.find(q=>!q.out);h=`<div class="win">${esc(w.name)} rules the islands!</div><div class="msg">Final worth ${money(worth(w))} after ${S.round} rounds.</div><div class="row"><button class="hot" data-a="new">Play again</button></div>`}
+ if(ph==='lobby')h=lobbyHTML();
+ else if(ph==='over'){const w=S.players.find(q=>!q.out);h=`<div class="win">${esc(w.name)} rules the islands!</div><div class="msg">Final worth ${money(worth(w))} after ${S.round} rounds.</div><div class="row"><button class="hot" data-a="new">Play again</button></div>`}
  else if(ph==='auction'){
   const A=S.auc,b=S.players[A.act[A.k]];
   h=`<div class="big">Auction: ${T[A.i].n}</div><div class="msg">${A.lead<0?'No bids yet':`High bid ${money(A.bid)} by ${esc(S.players[A.lead].name)}`} · ${esc(b.name)} to bid</div>`;
-  h+=b.bot?`<div class="msg">${esc(b.name)} is thinking…</div>`:`<div class="row">${[10,50,100].map(n=>`<button class="sun" data-a="bid" data-n="${n}" ${b.cash<A.bid+n?'disabled':''}>+${n} (${money(A.bid+n)})</button>`).join('')}<button class="ghost" data-a="pass">Pass</button></div>`;
+  h+=b.bot?`<div class="msg">${esc(b.name)} is thinking…</div>`:!me?`<div class="msg" style="color:var(--mute)">Waiting for ${esc(b.name)} to bid…</div>`:`<div class="row">${[10,50,100].map(n=>`<button class="sun" data-a="bid" data-n="${n}" ${b.cash<A.bid+n?'disabled':''}>+${n} (${money(A.bid+n)})</button>`).join('')}<button class="ghost" data-a="pass">Pass</button></div>`;
  }
- else if(ph==='offer'){const tr=S.pend,A=S.players[tr.a],B=S.players[tr.b];h=`<div class="big">${esc(A.name)} offers ${esc(B.name)} a deal</div><div class="msg">${esc(B.name)} gets: ${[...tr.ga.map(i=>T[i].n),tr.ca?money(tr.ca):''].filter(Boolean).join(', ')||'nothing'}</div><div class="msg">${esc(A.name)} wants: ${tr.gb.map(i=>T[i].n).join(', ')}</div><div class="row"><button class="hot" data-a="oyes">Accept</button><button class="ghost" data-a="ono">Decline</button></div>`}
+ else if(ph==='offer'||ph==='treq'){const tr=S.pend,A=S.players[tr.a],B=S.players[tr.b];h=`<div class="big">${esc(A.name)} offers ${esc(B.name)} a deal</div><div class="msg">${esc(B.name)} gets: ${[...tr.ga.map(i=>T[i].n),tr.ca?money(tr.ca):''].filter(Boolean).join(', ')||'nothing'}</div><div class="msg">${esc(A.name)} wants: ${[...tr.gb.map(i=>T[i].n),tr.cb?money(tr.cb):''].filter(Boolean).join(', ')||'nothing'}</div>`+(me?`<div class="row"><button class="hot" data-a="oyes">Accept</button><button class="ghost" data-a="ono">Decline</button></div>`:`<div class="msg" style="color:var(--mute)">Waiting for ${esc(B.name)} to answer…</div>`)}
  else if(p.bot){h=`<div class="msg">${esc(S.msg||'')}</div><div class="msg" style="color:var(--mute)">${esc(p.name)} is playing…</div>`}
+ else if(!me){h=`<div class="msg">${esc(S.msg||'')}</div><div class="msg" style="color:var(--mute)">Waiting for ${esc(p.name)}…</div>`}
  else if(busy){h=`<div class="msg">${esc(S.msg||'')}</div>`}
  else if(ph==='roll'){
   h=`<div class="msg">${esc(S.msg||'Your move, captain.')}</div>`;
@@ -347,19 +369,24 @@ function renderAct(){
  else if(ph==='card'){h=`<div class="card"><b>Message in a Bottle</b>${esc(S.card)}</div>`}
  else if(ph==='debt'){const d=S.debt;h=`<div class="big">You owe ${money(d.amt)}</div><div class="msg">You have ${money(p.cash)}. Sell villas or mortgage islands (tap them), then pay.</div><div class="row"><button class="hot" data-a="paydebt" ${p.cash<d.amt?'disabled':''}>Pay ${money(d.amt)}</button><button class="ghost" data-a="bankrupt">Declare bankruptcy</button></div>`}
  else if(ph==='end'){h=`<div class="msg">${esc(S.msg||'')}</div><div class="row"><button class="hot" data-a="end">${S.again?'Roll again':'End turn'}</button><button class="ghost" data-a="trade">Trade</button></div><div class="msg" style="color:var(--mute);font-size:13px">Tap an island you own to build or mortgage.</div>`}
- a.innerHTML=h;
+ if(NET.on&&!['lobby','over'].includes(ph)){
+  if(who&&!who.bot&&!me&&who.cid&&!NET.present.includes(who.cid)&&S.players.some(q=>q.cid===NET.cid))h+=`<div class="row"><button class="ghost" data-a="takeover">${esc(who.name)} is away: let a bot play</button></div>`;
+  if(S.players.some(q=>q.cid===NET.cid&&q.bot&&!q.out))h+=`<div class="row"><button class="sun" data-a="reclaim">Take back your seat</button></div>`;
+ }
+ if(a._h!==h){a.innerHTML=h;a._h=h;const jn=$('#join-name');if(jn)jn.value=NET.name||''}
 }
 
 function placeTokens(movingId){
  const L=$('#tokens'),b=$('#board');
  if(!L.children.length||L.children.length!==S.players.length)L.innerHTML=S.players.map(q=>`<span class="pawn" id="pw${q.id}" style="background:${PCOL[q.id]}">${tok(q.tok,PCOL[q.id])}</span>`).join('');
  const br=b.getBoundingClientRect();
- const groups={};S.players.forEach(q=>{if(!q.out)(groups[q.pos]=groups[q.pos]||[]).push(q.id)});
+ const P=q=>VIS[q.id]??q.pos;
+ const groups={};S.players.forEach(q=>{if(!q.out)(groups[P(q)]=groups[P(q)]||[]).push(q.id)});
  S.players.forEach(q=>{
   const el=$('#pw'+q.id);if(!el)return;
   el.style.display=q.out?'none':'';if(q.out)return;
-  const c=b.querySelector(`.cell[data-i="${q.pos}"]`).getBoundingClientRect();
-  const g=groups[q.pos],k=g.indexOf(q.id),n=g.length;
+  const c=b.querySelector(`.cell[data-i="${P(q)}"]`).getBoundingClientRect();
+  const g=groups[P(q)],k=g.indexOf(q.id),n=g.length;
   const ox=n>1?((k%2)-.5)*c.width*.36:0,oy=n>2?(Math.floor(k/2)-.5)*c.height*.3:(n===2?0:0);
   el.style.left=(c.left-br.left+c.width/2+ox)+'px';el.style.top=(c.top-br.top+c.height*.74+oy)+'px';
   el.classList.toggle('now',q.id===S.turn&&S.phase!=='over');
@@ -431,7 +458,7 @@ async function doRoll(){
  if(busy||S.phase!=='roll')return;
  busy=true;render();
  const p=cur(),d=[r6(),r6()],sum=d[0]+d[1],dbl=d[0]===d[1];
- await animDice(d);S.sum=sum;
+ await animDice(d);S.sum=sum;S.rid=(S.rid||0)+1;
  if(p.reef){
   if(dbl){p.reef=0;S.again=false;log(`${p.name} rolls doubles and floats off the Reef!`);await move(p,sum)}
   else{
@@ -585,18 +612,19 @@ function botSeekTrade(p){
 }
 function schedule(){
  clearTimeout(botT);
- if(!S||S.phase==='over'||busy)return;
+ if(!S||S.phase==='over'||S.phase==='lobby'||busy||!botRunner())return;
  const d=turbo?0:fast?260:750;
  if(S.phase==='auction'){if(S.players[S.auc.act[S.auc.k]].bot)botT=setTimeout(botAuction,d);return}
  if(cur().bot&&['roll','buy','end'].includes(S.phase))botT=setTimeout(botAct,d);
 }
 function botAuction(){
+ if(!botRunner())return;
  const A=S.auc;if(!A||S.phase!=='auction')return;const b=S.players[A.act[A.k]];if(!b.bot)return;
  const max=Math.min(val(A.i,b.id)*(unowned()>8?1:1.15),b.cash-80);
  if(A.bid+10<=max){aucBid(A.bid+50<=max*.7?50:10)}else aucPass();
 }
 async function botAct(){
- if(busy||!S)return;const p=cur();if(!p.bot)return;
+ if(busy||!S||!botRunner())return;const p=cur();if(!p.bot)return;
  if(S.phase==='roll'){
   if(p.reef){if(p.raft){p.raft--;p.reef=0;log(`${p.name} paddles off the Reef on a life raft.`)}else if(unowned()>6&&p.cash>=300){xfer(p,50,'pot');p.reef=0;log(`${p.name} pays $50 to leave the Reef.`)}}
   botManage(p);return doRoll();
@@ -609,7 +637,7 @@ async function botAct(){
 function openProp(i){
  const s=T[i];if(!BUYABLE.has(s.t)){openInfo(i);return}
  const o=S.own[i],p=cur();
- const mine=o&&o.o===p.id&&!p.bot&&['roll','end','buy','debt'].includes(S.phase)&&!busy;
+ const mine=o&&o.o===p.id&&!p.bot&&canAct()&&actor()===p&&['roll','end','buy','debt'].includes(S.phase)&&!busy;
  let btn='';
  if(mine){
   btn=`<div class="row" style="justify-content:center;margin-top:14px">`;
@@ -657,11 +685,13 @@ function openTrade(partner){
   const tr={a:p.id,b:q.id,ga,gb,ca,cb};
   if(!ga.length&&!gb.length&&!ca&&!cb){$('#t-res').textContent='Add something to the deal first.';return}
   if(q.bot){if(botTradeOK(tr)){doTrade(tr);hideModal()}else $('#t-res').textContent=`${q.name} shakes their head. Sweeten the deal?`;return}
+  if(NET.on){S.pend=tr;S.tradeBack=S.phase;S.phase='treq';log(`${p.name} offers ${q.name} a trade.`);hideModal();render();return}
   showModal(`<h2>${esc(q.name)}, a deal for you</h2><p style="font-weight:700">Pass the device to ${esc(q.name)}.</p><p><b>${esc(p.name)} gives:</b> ${[...ga.map(i=>T[i].n),ca?money(ca):''].filter(Boolean).join(', ')||'nothing'}</p><p><b>${esc(q.name)} gives:</b> ${[...gb.map(i=>T[i].n),cb?money(cb):''].filter(Boolean).join(', ')||'nothing'}</p><div class="row" style="justify-content:flex-end"><button class="ghost" data-t="no">Decline</button><button class="hot" data-t="yes">Accept</button></div>`,e2=>{
    const b=e2.target.closest('[data-t]')?.dataset.t;if(b==='yes'){doTrade(tr);hideModal()}else if(b==='no'){log(`${q.name} declines the trade.`);hideModal();render()}});
  });
  $('#t-who').addEventListener('change',e=>openTrade(+e.target.value));
 }
+function tradeValid(tr){const A=S.players[tr.a],B=S.players[tr.b];return !A.out&&!B.out&&tr.ga.every(i=>S.own[i]&&S.own[i].o===A.id)&&tr.gb.every(i=>S.own[i]&&S.own[i].o===B.id)&&A.cash>=tr.ca&&B.cash>=tr.cb}
 function doTrade(tr){const A=S.players[tr.a],B=S.players[tr.b];tr.ga.forEach(i=>S.own[i].o=B.id);tr.gb.forEach(i=>S.own[i].o=A.id);A.cash+=tr.cb-tr.ca;B.cash+=tr.ca-tr.cb;sfx('buy');log(`${A.name} and ${B.name} shake on a trade.`);render()}
 
 /* ---------- setup ---------- */
@@ -680,6 +710,7 @@ function openSetup(){
   <li>Fees and fines pile up in the Lucky Lagoon. Land there to grab the lot.</li>
   <li>The Kraken and three doubles in a row strand you on Shipwreck Reef.</li>
   <li>Short on cash? Sell buildings or mortgage. Can't pay? You're sunk.</li></ul></details>
+  <div class="onl"><h3>Play online</h3>${NET.on?`<p>You're in room ${NET.code}.</p><div class="row"><button class="ghost" data-s="leave">Leave room</button></div>`:cfgOK()?`<p>Each friend plays on their own device. Your first Human seat is you; the other Human seats open up for friends to join with a link.</p><div class="row"><button class="sun" data-s="create">Create room</button></div><div class="row"><input id="join-code" maxlength="6" placeholder="Code" aria-label="Room code" autocomplete="off"><button class="ghost" data-s="join">Join room</button></div>`:`<p>Online play isn't switched on yet: add a Supabase project URL and anon key to config.js (see the README).</p>`}</div>
   <p id="s-err" style="color:#c2361b;font-weight:800;min-height:1.2em"></p>
   <div class="row" style="justify-content:flex-end">${S?'<button class="ghost" data-s="close">Back to game</button>':''}<button class="hot" data-s="go" style="font-size:19px">Start game</button></div>`,e=>{
    const b=e.target.closest('[data-s]');if(!b)return;
@@ -688,26 +719,39 @@ function openSetup(){
    if(b.dataset.s==='seg'){seats[k].k=b.dataset.v;draw()}
    if(b.dataset.s==='tok'){seats[k].t=b.dataset.v;draw()}
    if(b.dataset.s==='close')hideModal();
+   const err=m=>{$('#s-err').textContent=m};
+   if(b.dataset.s==='leave'){leaveRoom();newGame(seats);draw()}
+   if(b.dataset.s==='create'){const on=seats.filter(s=>s.k!=='o');if(on.length<2)return err('You need at least two captains.');if(!on.some(s=>s.k==='h'))return err('Set at least one seat to Human. The first one is you.');try{localStorage.setItem(KEY+'-seats',JSON.stringify(seats))}catch(e){}b.disabled=true;b.textContent='Creating…';createRoom(seats).then(hideModal,x=>{err(x.message);b.disabled=false;b.textContent='Create room'})}
+   if(b.dataset.s==='join'){const c=($('#join-code').value||'').trim().toUpperCase();if(!/^[A-Z0-9]{4,6}$/.test(c))return err('Enter the room code your friend shared.');b.disabled=true;joinRoom(c).then(hideModal,x=>{err(x.message);b.disabled=false})}
    if(b.dataset.s==='go'){const on=seats.filter(s=>s.k!=='o');if(on.length<2){$('#s-err').textContent='You need at least two captains.';return}try{localStorage.setItem(KEY+'-seats',JSON.stringify(seats))}catch(e){}newGame(seats);hideModal()}
   });
  };
  draw();
 }
-function newGame(seats){
+function makeState(seats){
  const players=seats.map((s,k)=>({...s,k0:k})).filter(s=>s.k!=='o').map((s,id)=>({id,name:(s.n||'').trim()||'Captain '+(id+1),tok:s.t,bot:s.k==='b',cash:1500,pos:0,reef:0,reefT:0,raft:0,out:0}));
  // keep seat colors stable by index in players array
- S={players,own:{},turn:0,phase:'roll',dice:[3,4],sum:7,dbl:0,again:false,pot:0,deck:shuffle(CARDS.map((c,k)=>k)),di:0,log:[],msg:'',round:1,offer:null,auc:null,debt:null,card:''};
+ return {players,own:{},turn:0,phase:'roll',dice:[3,4],sum:7,dbl:0,again:false,pot:0,deck:shuffle(CARDS.map((c,k)=>k)),di:0,log:[],msg:'',round:1,offer:null,auc:null,debt:null,card:''};
+}
+function newGame(seats){
+ if(NET.on)leaveRoom();
+ S=makeState(seats);const players=S.players;
  log(`Fair winds! ${players[0].name} take${players[0].name==='You'?'':'s'} the helm first.`);
  $('#tokens').innerHTML='';busy=false;render();
 }
 
 /* ---------- actions ---------- */
+$('#act').addEventListener('input',e=>{if(e.target.id==='join-name')NET.name=e.target.value});
 $('#act').addEventListener('click',async e=>{
  const b=e.target.closest('[data-a]');if(!b||!S)return;const a=b.dataset.a,p=cur();
  if(a==='new')return openSetup();
+ if(S.phase==='lobby')return lobbyAct(a,b);
+ if(a==='takeover'){const w=actor();if(w&&!w.bot&&!NET.present.includes(w.cid)){w.bot=true;log(`${w.name} is away, so a bot takes the helm.`);render()}return}
+ if(a==='reclaim'){const q=S.players.find(x=>x.cid===NET.cid&&x.bot);if(q&&!(busy&&cur()===q)){q.bot=false;log(`${q.name} is back at the helm.`);render()}return}
+ if(!canAct())return;
  if(a==='bid')return aucBid(+b.dataset.n);
  if(a==='pass')return aucPass();
- if((a==='oyes'||a==='ono')&&S.phase==='offer'){const tr=S.pend;S.pend=null;S.phase='end';if(a==='oyes')doTrade(tr);else{log(`${S.players[tr.b].name} declines.`);render()}return}
+ if((a==='oyes'||a==='ono')&&(S.phase==='offer'||S.phase==='treq')){const tr=S.pend,back=S.phase==='treq'?(S.tradeBack||'end'):'end';S.pend=null;S.phase=back;if(a==='oyes'&&tradeValid(tr))doTrade(tr);else{log(`${S.players[tr.b].name} declines.`);render()}return}
  if(p.bot||busy)return;
  if(a==='roll')return doRoll();
  if(a==='payreef'&&p.cash>=50){xfer(p,50,'pot');p.reef=0;log(`${p.name} pays $50 and sails off the Reef.`);render()}
@@ -726,14 +770,134 @@ $('#b-new').addEventListener('click',openSetup);
 $('#b-speed').addEventListener('click',e=>{fast=!fast;e.target.textContent='Bots: '+(fast?'fast':'normal');try{localStorage.setItem(KEY+'-fast',fast?'1':'')}catch(_){}});
 $('#b-snd').addEventListener('click',e=>{sound=!sound;e.target.textContent='Sound: '+(sound?'on':'off');try{localStorage.setItem(KEY+'-snd',sound?'':'off')}catch(_){}});
 
+/* ---------- online (Supabase) ---------- */
+const CFG=window.ISLE_CONFIG||{};
+const cfgOK=()=>!!(window.supabase&&window.supabase.__mock)||!!(CFG.supabaseUrl&&CFG.supabaseAnonKey);
+const NET={on:false,ready:false,code:null,ver:0,sb:null,ch:null,last:'',present:[],pushing:false,again:false,inflight:0,name:'',q:Promise.resolve()};
+NET.cid=(()=>{let c=null;try{c=sessionStorage.getItem('isle-cid')||localStorage.getItem('isle-cid')}catch(e){}if(!c)c=Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4);try{sessionStorage.setItem('isle-cid',c);localStorage.setItem('isle-cid',c)}catch(e){}return c})();
+try{NET.name=localStorage.getItem(KEY+'-name')||''}catch(e){}
+function actor(){if(!S)return null;if(S.phase==='auction'&&S.auc)return S.players[S.auc.act[S.auc.k]];if((S.phase==='offer'||S.phase==='treq')&&S.pend)return S.players[S.pend.b];return cur()}
+function canAct(){const a=actor();return !!a&&!a.bot&&(!NET.on||a.cid===NET.cid)}
+function botRunner(){
+ if(!NET.on)return true;if(!NET.ready)return false;
+ const ids=[...new Set([...NET.present,NET.cid])],players=S.players.filter(q=>q.cid&&!q.out).map(q=>q.cid);
+ const pool=ids.filter(c=>players.includes(c));return (pool.length?pool:ids).sort()[0]===NET.cid;
+}
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('show'),4500)}
+function loadSB(){return new Promise((res,rej)=>{if(window.supabase)return res();const el=document.createElement('script');el.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js';el.onload=res;el.onerror=()=>rej(new Error('Could not load Supabase. Check your connection.'));document.head.appendChild(el)})}
+async function net(){
+ if(NET.sb)return NET.sb;
+ if(!cfgOK())throw new Error('Online play is not set up yet. Add your Supabase URL and anon key to config.js.');
+ await loadSB();NET.sb=window.supabase.createClient(CFG.supabaseUrl,CFG.supabaseAnonKey);return NET.sb;
+}
+const genCode=()=>Array.from({length:5},()=>'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[Math.floor(Math.random()*31)]).join('');
+async function createRoom(seats){
+ const sb=await net(),st=makeState(seats),me=st.players.findIndex(q=>!q.bot);
+ st.players.forEach((q,k)=>{q.cid=null;if(!q.bot&&k===me)q.cid=NET.cid;else if(!q.bot)q.name='Open seat'});
+ st.phase='lobby';st.host=NET.cid;
+ for(let t=0;t<5;t++){
+  const code=genCode(),{error}=await sb.from('rooms').insert({code,state:st,version:1});
+  if(!error){await enter(code,st,1);return}
+  if(error.code!=='23505')throw new Error('Could not create a room: '+error.message);
+ }
+ throw new Error('Could not create a room. Try again.');
+}
+async function joinRoom(code){
+ const sb=await net();
+ const {data,error}=await sb.from('rooms').select('state,version').eq('code',code).maybeSingle();
+ if(error)throw new Error('Could not reach the room: '+error.message);
+ if(!data)throw new Error(`There's no room called ${code}.`);
+ await enter(code,data.state,data.version);
+}
+async function enter(code,st,ver){
+ if(NET.on)leaveRoom(true);
+ S=st;NET.on=true;NET.ready=false;NET.code=code;NET.ver=ver;NET.last=JSON.stringify(S);busy=false;NET.present=[];
+ if(location.hash!=='#'+code)history.replaceState(null,'','#'+code);
+ $('#tokens').innerHTML='';$('#act')._h='';
+ const ch=NET.sb.channel('room-'+code,{config:{presence:{key:NET.cid}}});
+ ch.on('postgres_changes',{event:'UPDATE',schema:'public',table:'rooms',filter:'code=eq.'+code},pl=>{const r=pl.new;if(r&&r.code===NET.code)NET.q=NET.q.then(()=>applyRemote(r)).catch(e=>console.warn(e))});
+ ch.on('presence',{event:'sync'},()=>{NET.present=Object.keys(ch.presenceState());NET.ready=true;render()});
+ ch.subscribe(async st2=>{if(st2==='SUBSCRIBED'){await ch.track({cid:NET.cid,at:Date.now()});refetch()}else if(st2==='CHANNEL_ERROR'||st2==='TIMED_OUT')toast('Lost the live connection. Reload to reconnect.')});
+ NET.ch=ch;render();
+}
+function leaveRoom(keepHash){
+ if(NET.ch){try{NET.sb.removeChannel(NET.ch)}catch(e){}}
+ NET.ch=null;NET.on=false;NET.ready=false;NET.code=null;NET.present=[];$('#act')._h='';
+ if(!keepHash&&location.hash)history.replaceState(null,'',location.pathname+location.search);
+}
+async function refetch(){
+ if(!NET.on)return;
+ const {data}=await NET.sb.from('rooms').select('state,version').eq('code',NET.code).maybeSingle();
+ if(!data)return;
+ if(data.version>NET.ver)await applyRemote(data);
+ else if(data.version===NET.ver&&!NET.pushing&&JSON.stringify(data.state)!==NET.last){S=data.state;NET.last=JSON.stringify(S);render()}
+}
+function netSync(){
+ if(!NET.on||JSON.stringify(S)===NET.last)return;
+ if(NET.pushing){NET.again=true;return}
+ doPush();
+}
+async function doPush(){
+ NET.pushing=true;
+ try{
+  for(;;){
+   NET.again=false;
+   const js=JSON.stringify(S);if(js===NET.last)break;
+   const v=NET.ver;NET.inflight=v+1;
+   const {data,error}=await NET.sb.from('rooms').update({state:JSON.parse(js),version:v+1,updated_at:new Date().toISOString()}).eq('code',NET.code).eq('version',v).select('version');
+   if(error){toast('Connection problem: '+error.message);break}
+   if(!data||!data.length){NET.pushing=false;await refetch();return}
+   NET.ver=v+1;NET.last=js;
+   if(!NET.again)break;
+  }
+ }finally{NET.pushing=false}
+}
+async function applyRemote(r){
+ if(!NET.on||r.version<=NET.ver)return;
+ if(NET.pushing&&r.version===NET.inflight)return;
+ const old=S;NET.ver=r.version;S=r.state;NET.last=JSON.stringify(S);
+ if(old&&old.players&&old.phase!=='lobby'&&S.phase!=='lobby'&&!turbo){
+  if((S.rid||0)!==(old.rid||0)){const a=$('#d0'),b=$('#d1');a.classList.add('spin');b.classList.add('spin');sfx('dice');for(let k=0;k<6;k++){face(a,r6());face(b,r6());await sleep(65)}a.classList.remove('spin');b.classList.remove('spin')}
+  const movers=S.players.filter(q=>old.players[q.id]&&old.players[q.id].pos!==q.pos&&!q.out);
+  movers.forEach(q=>VIS[q.id]=old.players[q.id].pos);
+  render();
+  for(const q of movers){
+   const from=old.players[q.id].pos,steps=(q.pos-from+N)%N;
+   if(steps<=12&&!(q.reef&&!old.players[q.id].reef))for(let k=1;k<=steps;k++){VIS[q.id]=(from+k)%N;sfx('step');placeTokens(q.id);await sleep(170)}
+   delete VIS[q.id];placeTokens(q.id);
+  }
+ }
+ for(const k in VIS)delete VIS[k];
+ render();
+}
+function lobbyHTML(){
+ const host=S.host===NET.cid,meIn=S.players.some(q=>q.cid===NET.cid),open=S.players.filter(q=>!q.bot&&!q.cid).length;
+ const link=location.origin+location.pathname+'#'+NET.code;
+ let h=`<div class="big">Room ${esc(NET.code)}</div><div class="msg">Send this link to your friends:</div><div class="row"><input id="room-link" readonly value="${esc(link)}" aria-label="Room link" style="width:min(100%,250px)"><button class="sun" data-a="copy">Copy link</button></div><div class="seats">`;
+ h+=S.players.map(q=>`<div class="lseat"><span class="pawn" style="background:${PCOL[q.id]}">${tok(q.tok,PCOL[q.id])}</span><b>${q.bot?esc(q.name)+' (bot)':q.cid?esc(q.name)+(q.cid===NET.cid?' (you)':'')+`<span class="live ${NET.present.includes(q.cid)?'':'away'}"></span>`:'Open seat'}</b>${!q.bot&&!q.cid?(meIn?(host?`<button class="ghost" data-a="mkbot" data-k="${q.id}">Make bot</button>`:''):`<button class="hot" data-a="sit" data-k="${q.id}">Take seat</button>`):''}</div>`).join('')+'</div>';
+ if(!meIn)h+=`<div class="row"><input id="join-name" maxlength="16" placeholder="Your name" aria-label="Your name"></div>`;
+ h+=host?`<div class="row"><button class="hot" data-a="start" ${open?'disabled':''}>Start game</button></div>${open?'<div class="msg" style="font-size:13px;color:var(--mute)">Waiting for open seats to fill. Make them bots to start now.</div>':''}`:`<div class="msg" style="color:var(--mute)">${meIn?'Waiting for the host to start…':'Pick an open seat to join.'}</div>`;
+ return h;
+}
+function lobbyAct(a,b){
+ const k=+b.dataset.k,q=S.players[k];
+ if(a==='copy'){const v=$('#room-link').value;navigator.clipboard?.writeText(v).then(()=>toast('Link copied!'),()=>{$('#room-link').select();toast('Select the link and copy it.')});return}
+ if(a==='sit'&&q&&!q.cid&&!q.bot&&!S.players.some(x=>x.cid===NET.cid)){const nm=(NET.name||'').trim()||'Captain '+(k+1);try{localStorage.setItem(KEY+'-name',nm)}catch(e){}q.cid=NET.cid;q.name=nm;log(`${nm} joins the crew.`);render()}
+ if(a==='mkbot'&&q&&S.host===NET.cid&&!q.cid){q.bot=true;q.name=['Captain Coral','Old Shellby','Mara Tide','Skipper Finn'][k];render()}
+ if(a==='start'&&S.host===NET.cid&&!S.players.some(x=>!x.bot&&!x.cid)){S.phase='roll';S.log=[];log(`Fair winds! ${S.players[0].name} takes the helm first.`);render()}
+}
+addEventListener('hashchange',()=>{const m=location.hash.match(/^#([A-Z0-9]{4,6})$/);if(m&&m[1]!==NET.code&&cfgOK())joinRoom(m[1]).catch(e=>toast(e.message))});
+
 /* ---------- boot ---------- */
-window.__isle={get S(){return S},set turbo(v){turbo=v},newGame,render};
+window.__isle={get S(){return S},set turbo(v){turbo=v},newGame,render,NET};
 function start(data){
  buildBoard();
  try{fast=localStorage.getItem(KEY+'-fast')==='1';sound=localStorage.getItem(KEY+'-snd')!=='off'}catch(e){}
  $('#b-speed').textContent='Bots: '+(fast?'fast':'normal');$('#b-snd').textContent='Sound: '+(sound?'on':'off');
  let st=data&&data.s?data.s:null;
  if(!st){try{st=localStorage.getItem(KEY)}catch(e){}}
+ const room=location.hash.match(/^#([A-Z0-9]{4,6})$/);
+ if(room&&cfgOK()){try{S=st?JSON.parse(st):null}catch(e){S=null}S=S||makeState(DEF);render();joinRoom(room[1]).catch(e=>{toast(e.message);leaveRoom();openSetup()});return}
  if(st){try{S=JSON.parse(st);if(S.phase==='card')S.phase='end';render();return}catch(e){S=null}}
  // first visit: show a demo board behind the setup
  newGame(DEF);openSetup();
