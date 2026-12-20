@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Isle Tycoon</title>
+<meta name="claude:search" content="Isle Tycoon is an original property-trading board game set in a tropical archipelago. Two to four players, human or computer, roll dice around a ring of islands, buy them, build villas and resorts, trade, mortgage and auction until one tycoon is left. The board sits on a deep ocean with sand-coloured tiles, ferries, lighthouses, a reef and a kraken. It is a turn-based dice and real-estate game in the same family as classic family trading games.">
+<meta name="description" content="Buy islands, build villas and resorts, trade and auction until one tycoon is left. 2-4 players, human or bot.">
+<meta name="theme-color" content="#06293b">
+<meta property="og:title" content="Isle Tycoon">
+<meta property="og:description" content="A tropical property-trading board game for 2-4 players, human or bot.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--deep:#06293b;--sea:#0b4a66;--sea2:#0f6283;--sand:#fbf0d6;--sand2:#f1dfb4;--ink:#17313d;--foam:#eafcff;--mute:#9cc9d8;--coral:#ff6b4a;--sun:#ffc94a;--lag:#35d0c8}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;color:var(--foam);font:16px/1.45 Nunito,system-ui,sans-serif;overflow-x:clip;
+background:radial-gradient(120% 80% at 20% 0%,#0f6283 0%,transparent 60%),radial-gradient(90% 70% at 100% 100%,#0a5574 0%,transparent 60%),var(--deep)}
+button{font:inherit;cursor:pointer;border:0;border-radius:12px;min-height:44px;padding:0 16px;font-weight:800;color:var(--ink);background:var(--sand);transition:transform .12s,filter .12s}
+button:hover:not(:disabled){filter:brightness(1.07);transform:translateY(-1px)}
+button:active:not(:disabled){transform:translateY(1px)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.hot{background:var(--coral);color:#fff;box-shadow:0 4px 0 #b8432b}
+.sun{background:var(--sun);box-shadow:0 4px 0 #c08f17}
+.ghost{background:rgba(255,255,255,.12);color:var(--foam)}
+input,select{font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:2px solid #cdb98d;background:#fffaf0;color:var(--ink);padding:0 10px}
+h1,h2,h3{font-family:"Lilita One",Nunito,sans-serif;font-weight:400;line-height:1.05;margin:0}
+header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px max(16px,2vw)}
+header h1{font-size:clamp(28px,4vw,40px);color:var(--sun);text-shadow:0 3px 0 #b5531f}
+header .sp{flex:1}
+header button{min-height:40px;font-size:14px}
+.game{display:grid;grid-template-columns:minmax(0,1fr) minmax(290px,360px);gap:18px;padding:0 max(16px,2vw) 24px;max-width:1240px;margin:0 auto;align-items:start}
+@media(max-width:980px){.game{grid-template-columns:minmax(0,1fr)}}
+.bwrap{width:min(100%,calc(100vh - 90px));min-width:min(100%,340px);margin:0 auto;container-type:inline-size}
+#board{position:relative;aspect-ratio:1;display:grid;grid-template-columns:1.42fr repeat(7,1fr) 1.42fr;grid-template-rows:1.42fr repeat(7,1fr) 1.42fr;gap:.45cqi;padding:.9cqi;border-radius:2.2cqi;
+background:repeating-radial-gradient(circle at 50% 50%,rgba(255,255,255,.05) 0 1px,transparent 1px 3cqi),linear-gradient(160deg,#127aa0,#0a4c69);box-shadow:0 20px 50px rgba(0,0,0,.45),inset 0 0 0 .5cqi rgba(255,255,255,.12)}
+.cell{position:relative;background:var(--sand);color:var(--ink);border-radius:1cqi;overflow:hidden;display:flex;flex-direction:column;align-items:center;text-align:center;cursor:pointer;box-shadow:inset 0 -.45cqi 0 var(--sand2);transition:transform .15s}
+.cell:hover{transform:scale(1.04);z-index:2}
+.cell .band{width:100%;height:22%;flex:none;position:relative}
+.cell .band::after{content:"";position:absolute;inset:auto 0 0;height:30%;background:rgba(0,0,0,.14)}
+.cell .nm{font-weight:900;font-size:1.32cqi;line-height:1.05;padding:.4cqi .3cqi 0;flex:1;display:flex;align-items:center}
+.cell .pr{font-weight:800;font-size:1.3cqi;opacity:.75;padding-bottom:.6cqi}
+.cell .ic{width:62%;flex:1;display:grid;place-items:center;padding-top:.4cqi}
+.cell .ic svg{width:100%;max-height:4.6cqi}
+.cell.corner .ic svg{max-height:8cqi}
+.cell.corner .nm{font-size:1.5cqi;flex:none;padding-bottom:.8cqi}
+.cell .own{position:absolute;inset:auto 0 0;height:.9cqi}
+.cell .bld{position:absolute;top:.25cqi;left:0;right:0;display:flex;justify-content:center;gap:.25cqi}
+.cell .bld svg{width:2.1cqi;height:2.1cqi}
+.cell .bld svg.rs{width:3cqi;height:3cqi;margin-top:-.4cqi}
+.cell.mort{filter:grayscale(.85) brightness(.85)}
+.cell.mort::after{content:"Mortgaged";position:absolute;top:45%;left:-10%;right:-10%;transform:rotate(-28deg);background:var(--coral);color:#fff;font-weight:900;font-size:1.05cqi;padding:.2cqi 0}
+.cell.land{animation:pulse 1s ease 2}
+@keyframes pulse{50%{box-shadow:0 0 0 .6cqi var(--sun)}}
+@container (max-width:560px){.logo{display:none}#center{gap:1cqi}.cell .nm{display:none}.cell .pr{font-size:2.1cqi;flex:1;display:flex;align-items:center}.cell.corner .nm{display:block;font-size:2cqi}.cell .ic svg{max-height:6cqi}}
+#center{grid-area:2/2/9/9;position:relative;border-radius:2cqi;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.6cqi;padding:2cqi;text-align:center}
+#center .art{position:absolute;inset:0;z-index:0}
+#center .art svg{width:100%;height:100%}
+#center>*:not(.art){position:relative;z-index:1}
+.logo{font-family:"Lilita One";font-size:6.4cqi;color:var(--sun);text-shadow:0 .5cqi 0 #b5531f,0 1cqi 2cqi rgba(0,0,0,.35);line-height:1}
+.turn{display:flex;align-items:center;gap:1.2cqi;background:rgba(6,41,59,.72);padding:.8cqi 2cqi .8cqi .8cqi;border-radius:99px;font-weight:900;font-size:clamp(13px,2.2cqi,18px)}
+.dice{display:flex;gap:2cqi}
+.die{width:clamp(38px,8cqi,64px);aspect-ratio:1;background:#fff;border-radius:22%;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:14%;box-shadow:0 .6cqi 0 #c9d6db,0 1cqi 1.6cqi rgba(0,0,0,.35)}
+.die i{border-radius:50%;background:var(--ink);margin:12%;visibility:hidden}
+.die i.on{visibility:visible}
+.die.spin{animation:spin .22s linear infinite}
+@keyframes spin{to{transform:rotate(360deg) scale(.92)}}
+#act{display:flex;flex-direction:column;align-items:center;gap:1.2cqi;width:min(100%,62cqi);background:rgba(6,41,59,.78);border-radius:2cqi;padding:1.8cqi;backdrop-filter:blur(2px)}
+#act .row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+#act .msg{font-weight:700;font-size:clamp(13px,2cqi,16px);line-height:1.3}
+#act .big{font-family:"Lilita One";font-size:clamp(18px,3.4cqi,28px);color:var(--sun)}
+.deed{background:var(--sand);color:var(--ink);border-radius:12px;overflow:hidden;width:min(100%,260px);text-align:center;font-weight:800;box-shadow:0 6px 0 var(--sand2)}
+.deed .hd{padding:10px 8px;color:#fff;font-family:"Lilita One";font-size:20px;text-shadow:0 2px 0 rgba(0,0,0,.25)}
+.deed table{width:100%;border-collapse:collapse;font-size:14px}
+.deed td{padding:3px 12px}
+.deed td:last-child{text-align:right}
+.deed .note{font-size:13px;padding:6px 10px 10px;opacity:.8}
+#tokens{position:absolute;inset:0;pointer-events:none;z-index:5}
+.pawn{position:absolute;width:4.6cqi;height:4.6cqi;min-width:22px;min-height:22px;border-radius:50%;background:var(--pc);border:.45cqi solid #fff;box-shadow:0 .5cqi .8cqi rgba(0,0,0,.45);display:grid;place-items:center;transition:left .17s ease,top .17s ease;translate:-50% -50%}
+.pawn svg{width:76%;height:76%}
+.pawn.hop{animation:hop .17s ease}
+.pawn.now{box-shadow:0 0 0 .5cqi var(--sun),0 .5cqi .8cqi rgba(0,0,0,.45);z-index:2}
+@keyframes hop{50%{transform:translateY(-55%) scale(1.15)}}
+aside{display:flex;flex-direction:column;gap:14px}
+.pl{background:rgba(255,255,255,.07);border-radius:16px;padding:12px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 10px;align-items:center;border:2px solid transparent}
+.pl.now{border-color:var(--sun);background:rgba(255,201,74,.1)}
+.pl.out{opacity:.4}
+.pl .pawn{position:static;translate:none;width:40px;height:40px;border-width:3px}
+.pl .nm{font-weight:900;font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pl .tag{font-size:13px;color:var(--mute);font-weight:700}
+.pl .cash{font-family:"Lilita One";font-size:24px;color:var(--sun)}
+.pl .chips{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.chip{width:22px;height:28px;border-radius:5px;border:2px solid rgba(255,255,255,.6);padding:0;min-height:0}
+.chip.m{opacity:.35}
+.chip.l{box-shadow:inset 0 -6px 0 rgba(0,0,0,.3)}
+.panel{background:rgba(255,255,255,.07);border-radius:16px;padding:12px 14px}
+.panel h3{font-size:20px;margin-bottom:6px;color:var(--sun)}
+#log{list-style:none;margin:0;padding:0;max-height:300px;overflow:auto;font-size:14px;font-weight:600}
+#log li{padding:5px 0;border-bottom:1px solid rgba(255,255,255,.08)}
+#log li:first-child{color:#fff;font-weight:800}
+.ov{position:fixed;inset:0;background:rgba(3,20,30,.72);display:none;place-items:center;z-index:50;padding:16px;overflow:auto}
+.ov.show{display:grid}
+.modal{background:var(--sand);color:var(--ink);border-radius:22px;padding:20px;width:min(100%,620px);max-height:calc(100vh - 32px);overflow:auto;box-shadow:0 30px 60px rgba(0,0,0,.5)}
+.modal h2{font-size:32px;color:#d8542f;margin-bottom:8px}
+.modal .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.modal .ghost{background:#e7d5aa;color:var(--ink)}
+.seat{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 10px;align-items:center;padding:12px 0;border-bottom:2px dashed #e2cc98}
+.seat .seg{display:flex;gap:4px}
+.seat .seg button{min-height:40px;padding:0 12px;background:#efe0b8}
+.seat .seg button.on{background:var(--ink);color:#fff}
+.toks{grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap}
+.toks button{width:44px;padding:0;background:var(--pc);border:3px solid transparent;border-radius:50%;display:grid;place-items:center}
+.toks button.on{border-color:var(--ink);box-shadow:0 0 0 2px #fff inset}
+.toks svg{width:28px;height:28px}
+.seat.off .toks,.seat.off input{opacity:.35;pointer-events:none}
+details{margin-top:12px}
+summary{cursor:pointer;font-weight:900}
+.rules li{margin:4px 0}
+.tcols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:10px 0}
+@media(max-width:520px){.tcols{grid-template-columns:minmax(0,1fr)}}
+.tcol{background:#fff6e0;border-radius:14px;padding:10px}
+.tcol h3{font-size:18px;margin-bottom:6px}
+.tcol label{display:flex;align-items:center;gap:8px;padding:4px 0;font-weight:800;font-size:15px}
+.tcol label i{width:14px;height:14px;border-radius:3px;flex:none}
+.tcol input[type=checkbox]{min-height:0;width:20px;height:20px}
+.tcol input[type=number]{width:100%}
+.card{background:#fff6e0;border:3px dashed #c8a96a;border-radius:16px;padding:12px;color:var(--ink);font-weight:800;max-width:300px}
+.card b{display:block;font-family:"Lilita One";font-weight:400;font-size:20px;color:#d8542f}
+.win{font-family:"Lilita One";font-size:clamp(26px,5cqi,44px);color:var(--sun)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Isle Tycoon</h1>
+  <span class="sp"></span>
+  <button class="ghost" id="b-new">New game</button>
+  <button class="ghost" id="b-speed">Bots: normal</button>
+  <button class="ghost" id="b-snd">Sound: on</button>
+</header>
+<div class="game">
+  <div class="bwrap"><div id="board"><div id="center"><div class="art"></div><div class="logo">Isle Tycoon</div><div id="turn"></div><div class="dice"><div class="die" id="d0"></div><div class="die" id="d1"></div></div><div id="act"><div class="msg">Loading the archipelago…</div></div></div><div id="tokens"></div></div></div>
+  <aside>
+    <div id="players"></div>
+    <div class="panel"><h3>Captain's log</h3><ul id="log"></ul></div>
+  </aside>
+</div>
+<div class="ov" id="ov"><div class="modal" id="modal"></div></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const GC={sand:'#d49a55',mang:'#3aa85c',coral:'#ff7b91',volc:'#e4482c',aqua:'#1b9fd3',gold:'#f2b300'};
+const GN={sand:'Sandbar Keys',mang:'Mangrove Isles',coral:'Coral Coast',volc:'Volcano Chain',aqua:'Turquoise Reach',gold:'Golden Crown'};
+const BUILD={sand:50,mang:50,coral:100,volc:100,aqua:150,gold:200};
+const MULT=[1,5,15,40,60];
+const T=[
+ {t:'go',n:'Harbor'},
+ {t:'p',n:'Driftwood Cay',g:'sand',p:60},
+ {t:'card',n:'Message in a Bottle'},
+ {t:'p',n:'Pebble Key',g:'sand',p:60},
+ {t:'p',n:'Gull Rock',g:'sand',p:80},
+ {t:'tax',n:'Port Fee',a:150},
+ {t:'ferry',n:'North Ferry',p:200},
+ {t:'p',n:'Mangrove Bend',g:'mang',p:100},
+ {t:'reef',n:'Shipwreck Reef'},
+ {t:'p',n:'Heron Isle',g:'mang',p:100},
+ {t:'light',n:'Beacon Lighthouse',p:150},
+ {t:'p',n:'Frog Atoll',g:'mang',p:120},
+ {t:'p',n:'Coral Spire',g:'coral',p:140},
+ {t:'card',n:'Message in a Bottle'},
+ {t:'p',n:'Anemone Bay',g:'coral',p:140},
+ {t:'p',n:'Clownfish Cove',g:'coral',p:160},
+ {t:'lagoon',n:'Lucky Lagoon'},
+ {t:'p',n:'Ember Isle',g:'volc',p:180},
+ {t:'p',n:'Lava Point',g:'volc',p:180},
+ {t:'ferry',n:'East Ferry',p:200},
+ {t:'p',n:'Ash Crown',g:'volc',p:200},
+ {t:'card',n:'Message in a Bottle'},
+ {t:'p',n:'Turtle Shoals',g:'aqua',p:220},
+ {t:'p',n:'Pearl Lagoon',g:'aqua',p:220},
+ {t:'kraken',n:'The Kraken'},
+ {t:'p',n:'Manta Reach',g:'aqua',p:240},
+ {t:'light',n:'Glow Lighthouse',p:150},
+ {t:'p',n:'Sunset Peak',g:'gold',p:280},
+ {t:'ferry',n:'West Ferry',p:200},
+ {t:'p',n:'Crown Atoll',g:'gold',p:300},
+ {t:'tax',n:'Storm Damage',a:100},
+ {t:'p',n:'Treasure Isle',g:'gold',p:350},
+];
+const N=T.length,REEF=8;
+const base=p=>Math.round(p/10);
+const BUYABLE=new Set(['p','ferry','light']);
+
+/* ---------- art ---------- */
+const TOK={
+ boat:'<path fill="#fff" d="M3 15h18l-3.2 4.5H6.2z"/><path fill="#fff" d="M11 3v10.5H4.5z"/><path fill="#fff" d="M12.8 5.5l6 8h-6z"/>',
+ crab:'<ellipse fill="#fff" cx="12" cy="14.5" rx="6.5" ry="4.2"/><circle fill="#fff" cx="4.2" cy="7.5" r="2.6"/><circle fill="#fff" cx="19.8" cy="7.5" r="2.6"/><path stroke="#fff" stroke-width="1.8" fill="none" d="M5.5 9.5l2.5 3M18.5 9.5l-2.5 3M7.5 17.5l-3 2.5M16.5 17.5l3 2.5"/><circle style="fill:var(--pc)" cx="10" cy="13.5" r="1.1"/><circle style="fill:var(--pc)" cx="14" cy="13.5" r="1.1"/>',
+ turtle:'<ellipse fill="#fff" cx="11" cy="13" rx="7.5" ry="5.5"/><circle fill="#fff" cx="20" cy="11.5" r="2.6"/><ellipse fill="#fff" cx="6" cy="18.6" rx="2" ry="1.4"/><ellipse fill="#fff" cx="15.5" cy="18.6" rx="2" ry="1.4"/><path style="stroke:var(--pc)" stroke-width="1.2" fill="none" d="M7 13h8M11 8.5v9"/><circle style="fill:var(--pc)" cx="20.8" cy="11" r=".8"/>',
+ whale:'<path fill="#fff" d="M2.5 13.5C2.5 9.5 6.5 7.5 11 7.5s8 2.5 8 6.5c0 3-3 5-7.5 5H7c-2.5 0-4.5-2.5-4.5-5.5z"/><path fill="#fff" d="M18 12.5l4.5-4v9z"/><circle style="fill:var(--pc)" cx="7" cy="12" r="1.1"/><path stroke="#fff" stroke-width="1.6" fill="none" d="M10 6.5c0-2 1-3 2-3M10 6.5c0-2-1-3-2-3"/>',
+ octo:'<circle fill="#fff" cx="12" cy="9" r="6.3"/><path stroke="#fff" stroke-width="2.2" stroke-linecap="round" fill="none" d="M6.5 12c-1 4-3 5.5-3.5 7.5M9.3 14.5l-1 6M12 14.5v6.5M14.7 14.5l1 6M17.5 12c1 4 3 5.5 3.5 7.5"/><circle style="fill:var(--pc)" cx="9.8" cy="9" r="1.1"/><circle style="fill:var(--pc)" cx="14.2" cy="9" r="1.1"/>',
+ fish:'<path fill="#fff" d="M2.5 12c3-5.5 10.5-6.5 14.5 0-4 6.5-11.5 5.5-14.5 0z"/><path fill="#fff" d="M16.5 12l5.5-4.5v9z"/><circle style="fill:var(--pc)" cx="7" cy="11" r="1.2"/>'
+};
+const TOKN={boat:'Sailboat',crab:'Crab',turtle:'Turtle',whale:'Whale',octo:'Octopus',fish:'Fish'};
+const tok=(k,c)=>`<svg viewBox="0 0 24 24" style="--pc:${c}">${TOK[k]}</svg>`;
+const PCOL=['#ff6b4a','#ffb300','#20c48a','#8b6cff'];
+const ICON={
+ go:'<svg viewBox="0 0 40 40"><circle cx="20" cy="8" r="4" fill="none" stroke="#17313d" stroke-width="3"/><path d="M20 12v22M12 18h16" stroke="#17313d" stroke-width="3.4" stroke-linecap="round"/><path d="M6 24c2 8 8 11 14 11s12-3 14-11" fill="none" stroke="#17313d" stroke-width="3.4" stroke-linecap="round"/><path d="M3 26l3-4 4 4M37 26l-3-4-4 4" fill="none" stroke="#ff6b4a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+ card:'<svg viewBox="0 0 40 40"><rect x="14" y="3" width="12" height="6" rx="2" fill="#a0673a"/><path d="M15 9h10v5c5 3 6 6 6 10v10a4 4 0 0 1-4 4H13a4 4 0 0 1-4-4V24c0-4 1-7 6-10z" fill="#7ad3c9" stroke="#17313d" stroke-width="2"/><rect x="14" y="21" width="12" height="11" rx="1.5" fill="#fbf0d6" transform="rotate(-8 20 26)"/><path d="M16 25h8M16 28h6" stroke="#c38b4a" stroke-width="1.5" transform="rotate(-8 20 26)"/></svg>',
+ tax:'<svg viewBox="0 0 40 40"><path d="M12 9h16l-3 5c6 3 9 8 9 13 0 6-6 9-14 9S6 33 6 27c0-5 3-10 9-13z" fill="#e1b04a" stroke="#17313d" stroke-width="2"/><path d="M15 14h10" stroke="#17313d" stroke-width="2"/><text x="20" y="31" text-anchor="middle" font-family="Lilita One,sans-serif" font-size="13" fill="#17313d">$</text></svg>',
+ ferry:'<svg viewBox="0 0 40 40"><path d="M4 25h32l-5 8H9z" fill="#ff6b4a" stroke="#17313d" stroke-width="2"/><rect x="10" y="16" width="20" height="9" rx="2" fill="#fff" stroke="#17313d" stroke-width="2"/><rect x="16" y="9" width="6" height="7" fill="#17313d"/><circle cx="15" cy="20.5" r="1.6" fill="#1b9fd3"/><circle cx="20" cy="20.5" r="1.6" fill="#1b9fd3"/><circle cx="25" cy="20.5" r="1.6" fill="#1b9fd3"/><path d="M2 36c3-2 5 2 8 0s5 2 8 0 5 2 8 0 5 2 8 0 4 1 4 1" fill="none" stroke="#1b9fd3" stroke-width="2"/></svg>',
+ light:'<svg viewBox="0 0 40 40"><path d="M3 7l11 6M37 7l-11 6" stroke="#ffc94a" stroke-width="3" stroke-linecap="round"/><path d="M15 15h10l3 21H12z" fill="#fff" stroke="#17313d" stroke-width="2"/><path d="M14 22h12l1 6H13z" fill="#ff6b4a"/><rect x="15" y="8" width="10" height="7" rx="1" fill="#ffc94a" stroke="#17313d" stroke-width="2"/><path d="M14 8l6-5 6 5z" fill="#17313d"/></svg>',
+ reef:'<svg viewBox="0 0 40 40"><path d="M3 30c4-2 6 1 9-1s6 1 9-1 6 1 9-1 5 1 7 0v8H3z" fill="#1b9fd3"/><path d="M8 28l6-12 18 4-3 9z" fill="#8a5a33" stroke="#17313d" stroke-width="2" stroke-linejoin="round"/><path d="M20 18V5M20 6l9 6-9 2" fill="#fbf0d6" stroke="#17313d" stroke-width="2" stroke-linejoin="round"/><path d="M5 36l3-6 3 6M30 36l3-7 3 7" fill="#ff7b91" stroke="#17313d" stroke-width="1.5"/></svg>',
+ lagoon:'<svg viewBox="0 0 40 40"><circle cx="31" cy="9" r="5" fill="#ffc94a"/><ellipse cx="20" cy="33" rx="17" ry="5" fill="#35d0c8"/><ellipse cx="20" cy="30" rx="10" ry="3.5" fill="#f1dfb4"/><path d="M19 30c1-7 0-13-3-18" fill="none" stroke="#8a5a33" stroke-width="2.6" stroke-linecap="round"/><path d="M16 12c-6-2-10 1-11 4 4-2 8-2 11-4zM16 12c2-6 8-7 11-5-5 0-8 2-11 5zM16 12c6-1 10 2 11 6-4-3-7-4-11-6zM16 12c-3-4-7-5-10-3 4 0 7 1 10 3z" fill="#3aa85c"/></svg>',
+ kraken:'<svg viewBox="0 0 40 40"><path d="M3 32c4-2 6 1 9-1s6 1 9-1 6 1 9-1 5 1 7 0v8H3z" fill="#1b9fd3"/><path d="M10 32c-3-8 0-14 4-15s5 4 2 6" fill="none" stroke="#8b6cff" stroke-width="4" stroke-linecap="round"/><path d="M28 32c4-10 1-20-5-23s-8 5-3 7" fill="none" stroke="#8b6cff" stroke-width="5" stroke-linecap="round"/><circle cx="26" cy="20" r=".9" fill="#fff"/><circle cx="27" cy="25" r=".9" fill="#fff"/><circle cx="12" cy="25" r=".8" fill="#fff"/></svg>'
+};
+const VILLA='<svg viewBox="0 0 10 10"><path d="M1 5L5 1.5 9 5V9H1z" fill="#3aa85c" stroke="#17313d" stroke-width=".8"/></svg>';
+const RESORT='<svg class="rs" viewBox="0 0 12 12"><rect x="1.5" y="3" width="9" height="8" rx="1" fill="#ff6b4a" stroke="#17313d" stroke-width=".8"/><path d="M3.5 5.5h1M7.5 5.5h1M3.5 8h1M7.5 8h1" stroke="#fff" stroke-width="1"/><path d="M6 .5l.7 1.4 1.5.2-1.1 1 .3 1.5L6 3.9l-1.4.7.3-1.5-1.1-1 1.5-.2z" fill="#ffc94a"/></svg>';
+const ART=`<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff9a5a"/><stop offset=".45" stop-color="#ffd27a"/><stop offset=".46" stop-color="#2fc4c9"/><stop offset="1" stop-color="#0d6f8f"/></linearGradient><radialGradient id="sunG"><stop offset="0" stop-color="#fff3c4"/><stop offset="1" stop-color="#ffc94a"/></radialGradient></defs><rect width="100" height="100" fill="url(#sky)"/><circle cx="72" cy="38" r="11" fill="url(#sunG)"/><path d="M0 46 L14 30 L22 36 L30 26 L42 46Z" fill="#c76a4a" opacity=".55"/><path d="M26 26l2-4 2 4" fill="#ffc94a" opacity=".7"/><path d="M54 46c6-6 14-8 22-6s14 4 24 6z" fill="#2c7c63" opacity=".5"/><g fill="#fff" opacity=".35"><rect x="10" y="52" width="20" height=".8" rx=".4"/><rect x="60" y="58" width="28" height=".8" rx=".4"/><rect x="30" y="66" width="16" height=".8" rx=".4"/><rect x="70" y="74" width="18" height=".8" rx=".4"/><rect x="8" y="80" width="24" height=".8" rx=".4"/></g><ellipse cx="82" cy="92" rx="26" ry="7" fill="#f1dfb4"/><ellipse cx="82" cy="90" rx="20" ry="4.5" fill="#fbf0d6"/><path d="M84 90c1-9 0-17-4-24" fill="none" stroke="#8a5a33" stroke-width="1.8" stroke-linecap="round"/><path d="M80 66c-8-3-13 1-14 5 5-3 10-3 14-5zM80 66c3-8 10-9 14-6-6 0-10 2-14 6zM80 66c8-1 13 3 14 8-5-4-9-5-14-8zM80 66c-4-5-9-6-13-4 5 0 9 1 13 4z" fill="#3aa85c"/><circle cx="81" cy="68" r="1.2" fill="#8a5a33"/><circle cx="79" cy="68.5" r="1.2" fill="#8a5a33"/><path d="M8 94c3-6 9-6 12 0z" fill="#ff7b91" opacity=".8"/></svg>`;
+
+/* ---------- geometry ---------- */
+function rc(i){
+ if(i===0)return[9,9]; if(i<8)return[9,9-i]; if(i===8)return[9,1];
+ if(i<16)return[9-(i-8),1]; if(i===16)return[1,1]; if(i<24)return[1,1+(i-16)];
+ if(i===24)return[1,9]; return[1+(i-24),9];
+}
+
+/* ---------- state ---------- */
+const KEY='isle-tycoon-v1';
+let S=null,busy=false,sound=true,fast=false,botT=0,saved=null,turbo=false;
+const sleep=ms=>new Promise(r=>setTimeout(r,turbo?0:fast?ms*.45:ms));
+const cur=()=>S.players[S.turn];
+const alive=()=>S.players.filter(p=>!p.out);
+const grp=g=>T.map((s,i)=>i).filter(i=>T[i].g===g);
+const ownedBy=pid=>Object.keys(S.own).map(Number).filter(i=>S.own[i].o===pid).sort((a,b)=>a-b);
+const hasSet=(pid,g)=>grp(g).every(i=>S.own[i]&&S.own[i].o===pid);
+const countT=(t,pid)=>T.filter((s,j)=>s.t===t&&S.own[j]&&S.own[j].o===pid).length;
+const r6=()=>1+Math.floor(Math.random()*6);
+const money=n=>'$'+n.toLocaleString('en-US');
+
+function rent(i,sum){
+ const s=T[i],o=S.own[i]; if(!o||o.m)return 0;
+ if(s.t==='p'){const b=base(s.p);if(o.l)return b*MULT[o.l];return hasSet(o.o,s.g)?b*2:b}
+ if(s.t==='ferry')return 25*2**(countT('ferry',o.o)-1);
+ if(s.t==='light')return (sum||7)*(countT('light',o.o)===2?10:4);
+ return 0;
+}
+function worth(p){let w=p.cash;for(const i of ownedBy(p.id)){const s=T[i],o=S.own[i];w+=o.m?s.p/2:s.p;if(o.l)w+=o.l*BUILD[s.g]}return Math.round(w)}
+function log(m){S.log.unshift(m);S.log.length=Math.min(S.log.length,80);S.msg=m}
+
+/* ---------- sound ---------- */
+let ac=null;
+function sfx(k){
+ if(!sound||turbo)return;
+ try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();}catch(e){return}
+ const t=ac.currentTime;
+ const tone=(f,d,type='sine',v=.08,at=0)=>{const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(v,t+at);g.gain.exponentialRampToValueAtTime(.0001,t+at+d);o.connect(g).connect(ac.destination);o.start(t+at);o.stop(t+at+d)};
+ if(k==='step')tone(520+Math.random()*120,.07,'triangle',.05);
+ if(k==='dice')for(let j=0;j<6;j++)tone(180+Math.random()*300,.05,'square',.03,j*.06);
+ if(k==='coin'){tone(988,.12,'square',.04);tone(1319,.25,'square',.04,.08)}
+ if(k==='pay'){tone(330,.15,'sawtooth',.04);tone(247,.25,'sawtooth',.04,.1)}
+ if(k==='buy'){tone(523,.1,'triangle',.07);tone(659,.1,'triangle',.07,.08);tone(784,.22,'triangle',.07,.16)}
+ if(k==='bad'){tone(200,.3,'sawtooth',.05);tone(140,.45,'sawtooth',.05,.15)}
+ if(k==='win')[523,659,784,1047].forEach((f,j)=>tone(f,.3,'triangle',.08,j*.14));
+}
+
+/* ---------- board build ---------- */
+function buildBoard(){
+ const b=$('#board');
+ b.querySelectorAll('.cell').forEach(c=>c.remove());
+ T.forEach((s,i)=>{
+  const [r,c]=rc(i),el=document.createElement('div');
+  el.className='cell'+(i%8===0?' corner':'');el.dataset.i=i;el.style.gridArea=`${r}/${c}`;
+  el.setAttribute('role','button');el.tabIndex=0;el.setAttribute('aria-label',s.n);
+  if(s.t==='p')el.innerHTML=`<div class="band" style="background:${GC[s.g]}"></div><div class="bld"></div><div class="nm">${s.n}</div><div class="pr">${money(s.p)}</div><div class="own"></div>`;
+  else el.innerHTML=`<div class="bld"></div><div class="ic">${ICON[s.t]}</div><div class="nm">${s.n}</div>${s.p?`<div class="pr">${money(s.p)}</div>`:''}<div class="own"></div>`;
+  b.insertBefore(el,$('#center'));
+ });
+ $('#center .art').innerHTML=ART;
+}
+
+/* ---------- render ---------- */
+function face(el,n){const on={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]}[n]||[];el.innerHTML=Array.from({length:9},(_,k)=>`<i class="${on.includes(k)?'on':''}"></i>`).join('')}
+
+function render(){
+ if(!S)return;
+ document.querySelectorAll('.cell').forEach(el=>{
+  const i=+el.dataset.i,o=S.own[i];
+  el.querySelector('.own').style.background=o?PCOL[o.o]:'transparent';
+  el.classList.toggle('mort',!!(o&&o.m));
+  el.querySelector('.bld').innerHTML=o&&o.l?(o.l===4?RESORT:VILLA.repeat(o.l)):'';
+ });
+ face($('#d0'),S.dice[0]);face($('#d1'),S.dice[1]);
+ const p=cur();
+ $('#turn').innerHTML=S.phase==='over'?'':`<div class="turn"><span class="pawn" style="--pc:${PCOL[p.id]};position:static;translate:none;background:${PCOL[p.id]}">${tok(p.tok,PCOL[p.id])}</span>${p.name==='You'?'Your':esc(p.name)+'&#39;s'} turn</div>`;
+ renderAct();
+ $('#players').innerHTML=S.players.map(q=>{
+  const props=ownedBy(q.id);
+  return `<div class="pl ${q.id===S.turn&&S.phase!=='over'?'now':''} ${q.out?'out':''}">
+   <span class="pawn" style="background:${PCOL[q.id]}">${tok(q.tok,PCOL[q.id])}</span>
+   <div><div class="nm">${esc(q.name)}</div><div class="tag">${q.out?'Sunk':(q.bot?'Bot':'Human')+' · worth '+money(worth(q))}${q.reef?' · on the Reef':''}${q.raft?' · '+q.raft+' life raft'+(q.raft>1?'s':''):''}</div></div>
+   <div class="cash">${q.out?'—':money(q.cash)}</div>
+   ${props.length?`<div class="chips">${props.map(i=>`<button class="chip ${S.own[i].m?'m':''} ${S.own[i].l?'l':''}" data-i="${i}" title="${T[i].n}" aria-label="${T[i].n}" style="background:${T[i].g?GC[T[i].g]:T[i].t==='ferry'?'#fbf0d6':'#ffe27a'}"></button>`).join('')}</div>`:''}
+  </div>`}).join('');
+ $('#log').innerHTML=S.log.slice(0,40).map(m=>`<li>${esc(m)}</li>`).join('');
+ placeTokens();
+ if(!busy){saved=JSON.stringify(S);try{localStorage.setItem(KEY,saved)}catch(e){}}
+ schedule();
+}
+
+function deed(i){
+ const s=T[i],o=S.own[i];
+ let rows='';
+ if(s.t==='p'){const b=base(s.p);rows=`<tr><td>Rent</td><td>${money(b)}</td></tr><tr><td>Whole group</td><td>${money(b*2)}</td></tr>${[1,2,3].map(k=>`<tr><td>${k} villa${k>1?'s':''}</td><td>${money(b*MULT[k])}</td></tr>`).join('')}<tr><td>Resort</td><td>${money(b*MULT[4])}</td></tr><tr><td>Villa cost</td><td>${money(BUILD[s.g])}</td></tr>`}
+ else if(s.t==='ferry')rows=[1,2,3].map(k=>`<tr><td>${k} ferr${k>1?'ies':'y'} owned</td><td>${money(25*2**(k-1))}</td></tr>`).join('');
+ else if(s.t==='light')rows=`<tr><td>1 lighthouse</td><td>4× dice</td></tr><tr><td>Both</td><td>10× dice</td></tr>`;
+ const col=s.g?GC[s.g]:s.t==='ferry'?'#1b9fd3':'#e09a12';
+ return `<div class="deed"><div class="hd" style="background:${col}">${s.n}</div><table>${rows}<tr><td>Price</td><td>${money(s.p)}</td></tr><tr><td>Mortgage</td><td>${money(s.p/2)}</td></tr></table><div class="note">${s.g?GN[s.g]:s.t==='ferry'?'Ferry line':'Lighthouse'}${o?` · owned by ${esc(S.players[o.o].name)}${o.m?' · mortgaged':''}`:' · for sale'}</div></div>`;
+}
+
+function renderAct(){
+ const a=$('#act'),p=cur(),ph=S.phase;
+ const human=!p.bot;
+ let h='';
+ if(ph==='over'){const w=S.players.find(q=>!q.out);h=`<div class="win">${esc(w.name)} rules the islands!</div><div class="msg">Final worth ${money(worth(w))} after ${S.round} rounds.</div><div class="row"><button class="hot" data-a="new">Play again</button></div>`}
+ else if(ph==='auction'){
+  const A=S.auc,b=S.players[A.act[A.k]];
+  h=`<div class="big">Auction: ${T[A.i].n}</div><div class="msg">${A.lead<0?'No bids yet':`High bid ${money(A.bid)} by ${esc(S.players[A.lead].name)}`} · ${esc(b.name)} to bid</div>`;
+  h+=b.bot?`<div class="msg">${esc(b.name)} is thinking…</div>`:`<div class="row">${[10,50,100].map(n=>`<button class="sun" data-a="bid" data-n="${n}" ${b.cash<A.bid+n?'disabled':''}>+${n} (${money(A.bid+n)})</button>`).join('')}<button class="ghost" data-a="pass">Pass</button></div>`;
+ }
+ else if(ph==='offer'){const tr=S.pend,A=S.players[tr.a],B=S.players[tr.b];h=`<div class="big">${esc(A.name)} offers ${esc(B.name)} a deal</div><div class="msg">${esc(B.name)} gets: ${[...tr.ga.map(i=>T[i].n),tr.ca?money(tr.ca):''].filter(Boolean).join(', ')||'nothing'}</div><div class="msg">${esc(A.name)} wants: ${tr.gb.map(i=>T[i].n).join(', ')}</div><div class="row"><button class="hot" data-a="oyes">Accept</button><button class="ghost" data-a="ono">Decline</button></div>`}
+ else if(p.bot){h=`<div class="msg">${esc(S.msg||'')}</div><div class="msg" style="color:var(--mute)">${esc(p.name)} is playing…</div>`}
+ else if(busy){h=`<div class="msg">${esc(S.msg||'')}</div>`}
+ else if(ph==='roll'){
+  h=`<div class="msg">${esc(S.msg||'Your move, captain.')}</div>`;
+  if(p.reef)h+=`<div class="msg">You're stranded on the Reef (try ${p.reefT+1} of 3).</div><div class="row"><button class="hot" data-a="roll">Roll for doubles</button><button class="sun" data-a="payreef" ${p.cash<50?'disabled':''}>Pay $50</button>${p.raft?'<button class="sun" data-a="raft">Use life raft</button>':''}</div>`;
+  else h+=`<div class="row"><button class="hot" data-a="roll" style="font-size:20px;padding:0 28px">Roll dice</button></div>`;
+  h+=`<div class="row"><button class="ghost" data-a="trade">Trade</button></div><div class="msg" style="color:var(--mute);font-size:13px">Tap an island you own to build or mortgage.</div>`;
+ }
+ else if(ph==='buy'){const i=S.offer,s=T[i];h=`<div class="msg">${esc(S.msg)}</div>${deed(i)}<div class="row"><button class="hot" data-a="buy" ${p.cash<s.p?'disabled':''}>Buy for ${money(s.p)}</button><button class="ghost" data-a="auction">Auction</button></div>${p.cash<s.p?'<div class="msg">Not enough cash. Mortgage something first or auction it.</div>':''}`}
+ else if(ph==='card'){h=`<div class="card"><b>Message in a Bottle</b>${esc(S.card)}</div>`}
+ else if(ph==='debt'){const d=S.debt;h=`<div class="big">You owe ${money(d.amt)}</div><div class="msg">You have ${money(p.cash)}. Sell villas or mortgage islands (tap them), then pay.</div><div class="row"><button class="hot" data-a="paydebt" ${p.cash<d.amt?'disabled':''}>Pay ${money(d.amt)}</button><button class="ghost" data-a="bankrupt">Declare bankruptcy</button></div>`}
+ else if(ph==='end'){h=`<div class="msg">${esc(S.msg||'')}</div><div class="row"><button class="hot" data-a="end">${S.again?'Roll again':'End turn'}</button><button class="ghost" data-a="trade">Trade</button></div><div class="msg" style="color:var(--mute);font-size:13px">Tap an island you own to build or mortgage.</div>`}
+ a.innerHTML=h;
+}
+
+function placeTokens(movingId){
+ const L=$('#tokens'),b=$('#board');
+ if(!L.children.length||L.children.length!==S.players.length)L.innerHTML=S.players.map(q=>`<span class="pawn" id="pw${q.id}" style="background:${PCOL[q.id]}">${tok(q.tok,PCOL[q.id])}</span>`).join('');
+ const br=b.getBoundingClientRect();
+ const groups={};S.players.forEach(q=>{if(!q.out)(groups[q.pos]=groups[q.pos]||[]).push(q.id)});
+ S.players.forEach(q=>{
+  const el=$('#pw'+q.id);if(!el)return;
+  el.style.display=q.out?'none':'';if(q.out)return;
+  const c=b.querySelector(`.cell[data-i="${q.pos}"]`).getBoundingClientRect();
+  const g=groups[q.pos],k=g.indexOf(q.id),n=g.length;
+  const ox=n>1?((k%2)-.5)*c.width*.36:0,oy=n>2?(Math.floor(k/2)-.5)*c.height*.3:(n===2?0:0);
+  el.style.left=(c.left-br.left+c.width/2+ox)+'px';el.style.top=(c.top-br.top+c.height*.74+oy)+'px';
+  el.classList.toggle('now',q.id===S.turn&&S.phase!=='over');
+  if(q.id===movingId){el.classList.remove('hop');void el.offsetWidth;el.classList.add('hop')}
+ });
+}
+const ro=new ResizeObserver(()=>S&&placeTokens());ro.observe($('#board'));
+
+/* ---------- money ---------- */
+function xfer(p,amt,to){
+ p.cash-=amt;
+ if(to==='pot')S.pot+=amt;
+ else if(to==='each'){const o=alive().filter(q=>q!==p);o.forEach(q=>q.cash+=Math.floor(amt/o.length))}
+ else if(typeof to==='number')S.players[to].cash+=amt;
+}
+function autoRaise(p,need){
+ let guard=200;
+ while(p.cash<need&&guard--){
+  const mine=ownedBy(p.id);
+  const sellable=mine.filter(i=>canSell(i,p));
+  if(sellable.length){sellable.sort((a,b)=>BUILD[T[a].g]-BUILD[T[b].g]);sellV(sellable[0],p,true);continue}
+  const m=mine.filter(i=>canMort(i,p)).sort((a,b)=>T[a].p-T[b].p);
+  if(m.length){mortgage(m[0],p,true);continue}
+  break;
+ }
+ return p.cash>=need;
+}
+// returns true if paid; false if flow paused (debt) or the current player went bankrupt
+function charge(p,amt,to,then){
+ if(amt<=0)return true;
+ if(p.cash>=amt){xfer(p,amt,to);sfx('pay');return true}
+ if(p.bot||p!==cur()){
+  if(autoRaise(p,amt)){xfer(p,amt,to);log(`${p.name} raised cash to pay ${money(amt)}.`);return true}
+  bankrupt(p,to);return p!==cur();
+ }
+ S.phase='debt';S.debt={amt,to,then:then||null};log(`${p.name} owes ${money(amt)} but only has ${money(p.cash)}.`);render();return false;
+}
+function bankrupt(p,to){
+ sfx('bad');
+ const props=ownedBy(p.id);
+ props.forEach(i=>{const o=S.own[i];if(o.l){p.cash+=o.l*BUILD[T[i].g]/2;o.l=0}});
+ if(typeof to==='number'){const c=S.players[to];c.cash+=Math.max(0,p.cash);props.forEach(i=>S.own[i].o=to);c.raft+=p.raft;log(`${p.name} is sunk! Everything goes to ${c.name}.`)}
+ else{if(to==='pot')S.pot+=Math.max(0,p.cash);props.forEach(i=>delete S.own[i]);log(`${p.name} is sunk! Their islands return to the sea.`)}
+ p.cash=0;p.out=1;p.raft=0;S.debt=null;
+ if(alive().length<=1){S.phase='over';log(`${alive()[0].name} wins Isle Tycoon!`);sfx('win');render();return}
+ if(p===cur()){S.again=false;S.phase='end';render();setTimeout(()=>{if(S.phase==='end'&&cur()===p)endTurn()},turbo?0:700)}
+}
+
+/* ---------- building ---------- */
+function canBuild(i,p){const s=T[i],o=S.own[i];if(s.t!=='p'||!o||o.o!==p.id||o.m||o.l>=4)return false;const g=grp(s.g);if(!hasSet(p.id,s.g)||g.some(j=>S.own[j].m))return false;return o.l<=Math.min(...g.map(j=>S.own[j].l))&&p.cash>=BUILD[s.g]}
+function canSell(i,p){const s=T[i],o=S.own[i];if(s.t!=='p'||!o||o.o!==p.id||!o.l)return false;return o.l>=Math.max(...grp(s.g).map(j=>S.own[j]?S.own[j].l:0))}
+function canMort(i,p){const s=T[i],o=S.own[i];if(!o||o.o!==p.id||o.m)return false;if(s.t==='p')return grp(s.g).every(j=>!S.own[j]||!S.own[j].l);return true}
+const unmCost=i=>Math.ceil(T[i].p/2*1.1);
+function canUnm(i,p){const o=S.own[i];return o&&o.o===p.id&&o.m&&p.cash>=unmCost(i)}
+function buildV(i,p,quiet){const s=T[i];p.cash-=BUILD[s.g];S.own[i].l++;if(!quiet)sfx('buy');log(`${p.name} builds ${S.own[i].l===4?'a resort':'a villa'} on ${s.n}.`)}
+function sellV(i,p,quiet){const s=T[i];S.own[i].l--;p.cash+=BUILD[s.g]/2;log(`${p.name} sells a building on ${s.n}.`)}
+function mortgage(i,p){S.own[i].m=1;p.cash+=T[i].p/2;log(`${p.name} mortgages ${T[i].n} for ${money(T[i].p/2)}.`)}
+function unmortgage(i,p){p.cash-=unmCost(i);S.own[i].m=0;log(`${p.name} pays off the mortgage on ${T[i].n}.`)}
+
+/* ---------- turn flow ---------- */
+async function animDice(d){
+ sfx('dice');
+ const a=$('#d0'),b=$('#d1');a.classList.add('spin');b.classList.add('spin');
+ for(let k=0;k<7;k++){face(a,r6());face(b,r6());await sleep(65)}
+ a.classList.remove('spin');b.classList.remove('spin');face(a,d[0]);face(b,d[1]);S.dice=d;
+ await sleep(200);
+}
+async function doRoll(){
+ if(busy||S.phase!=='roll')return;
+ busy=true;render();
+ const p=cur(),d=[r6(),r6()],sum=d[0]+d[1],dbl=d[0]===d[1];
+ await animDice(d);S.sum=sum;
+ if(p.reef){
+  if(dbl){p.reef=0;S.again=false;log(`${p.name} rolls doubles and floats off the Reef!`);await move(p,sum)}
+  else{
+   p.reefT++;
+   if(p.reefT>=3){p.reef=0;S.again=false;log(`${p.name} pays $50 to be rescued from the Reef.`);if(charge(p,50,'pot',{move:sum}))await move(p,sum)}
+   else{log(`${p.name} rolls ${d[0]} and ${d[1]}: still stuck on the Reef.`);afterAction()}
+  }
+ }else{
+  if(dbl)S.dbl++;
+  if(dbl&&S.dbl>=3){log(`${p.name} rolls a third double and the current drags them to the Reef!`);await toReef(p);afterAction()}
+  else{S.again=dbl;log(`${p.name} rolls ${sum}${dbl?' (doubles!)':''}.`);await move(p,sum)}
+ }
+ busy=false;render();
+}
+async function move(p,steps){
+ const dir=steps<0?-1:1;
+ for(let k=0;k<Math.abs(steps);k++){
+  p.pos=(p.pos+dir+N)%N;
+  if(dir>0&&p.pos===0){p.cash+=200;log(`${p.name} sails past Harbor and collects $200.`);sfx('coin')}
+  sfx('step');render();placeTokens(p.id);await sleep(190);
+ }
+ const c=document.querySelector(`.cell[data-i="${p.pos}"]`);c.classList.remove('land');void c.offsetWidth;c.classList.add('land');
+ await land(p);
+}
+async function moveTo(p,target){await move(p,(target-p.pos+N)%N)}
+async function toReef(p){p.pos=REEF;p.reef=1;p.reefT=0;S.again=false;S.dbl=0;sfx('bad');render();await sleep(400)}
+
+async function land(p){
+ const i=p.pos,s=T[i];
+ if(BUYABLE.has(s.t)){
+  const o=S.own[i];
+  if(!o){S.phase='buy';S.offer=i;S.msg=`${p.name} lands on ${s.n}.`;render();return}
+  if(o.o===p.id){log(`${p.name} relaxes on their own ${s.n}.`);return afterAction()}
+  if(o.m){log(`${s.n} is mortgaged, so no rent is due.`);return afterAction()}
+  let r=rent(i,S.sum);if(S.dblRent){r*=2}S.dblRent=0;
+  log(`${p.name} pays ${money(r)} rent to ${S.players[o.o].name} for ${s.n}.`);
+  if(charge(p,r,o.o))afterAction();return;
+ }
+ S.dblRent=0;
+ if(s.t==='tax'){log(`${s.n}! ${p.name} pays ${money(s.a)} into the Lucky Lagoon.`);if(charge(p,s.a,'pot'))afterAction();return}
+ if(s.t==='card')return drawCard(p);
+ if(s.t==='kraken'){log(`The Kraken grabs ${p.name} and hurls them onto Shipwreck Reef!`);await toReef(p);return afterAction()}
+ if(s.t==='lagoon'){if(S.pot){log(`${p.name} dives into the Lucky Lagoon and scoops up ${money(S.pot)}!`);p.cash+=S.pot;S.pot=0;sfx('win')}else log(`${p.name} floats in the Lucky Lagoon. It's empty for now.`);return afterAction()}
+ if(s.t==='reef'){log(`${p.name} waves at the stranded sailors on the Reef.`);return afterAction()}
+ afterAction();
+}
+function afterAction(){if(S.phase==='over')return;S.phase='end';render()}
+function endTurn(){
+ if(S.phase==='over')return;
+ const p=cur();
+ if(S.again&&!p.out&&!p.reef){S.again=false;S.phase='roll';S.msg=`${p.name} rolled doubles, so they roll again.`;render();return}
+ S.again=false;S.dbl=0;S.tried=0;
+ let t=S.turn;do{t=(t+1)%S.players.length;if(t===0)S.round++}while(S.players[t].out);
+ S.turn=t;S.phase='roll';S.msg=`${S.players[t].name}, your move.`;render();
+}
+
+/* ---------- cards ---------- */
+const nearestFerry=p=>{for(let k=1;k<=N;k++){const j=(p.pos+k)%N;if(T[j].t==='ferry')return j}};
+const pay=(p,a,to)=>charge(p,a,to)?undefined:'stop';
+const CARDS=[
+ ['A pod of dolphins tows you to Harbor. Collect $200.',async p=>{await moveTo(p,0);return'stop'}],
+ ['You haul up a sunken chest! Collect $150.',p=>{p.cash+=150;sfx('coin')}],
+ ['Pirates raid your coast: pay $40 per villa and $115 per resort.',p=>{let a=0;ownedBy(p.id).forEach(i=>{const l=S.own[i].l;a+=l===4?115:l*40});if(!a){log('No buildings, so the pirates sail on by.');return}log(`${p.name} pays ${money(a)} in repairs.`);return pay(p,a,'pot')}],
+ ['A life raft washes ashore. Keep it to escape the Reef.',p=>{p.raft++}],
+ ['A rogue wave sweeps you onto Shipwreck Reef!',async p=>{await toReef(p)}],
+ ['The current drags you back 3 spaces.',async p=>{await move(p,-3);return'stop'}],
+ ['Trade winds carry you to the nearest ferry. If it is owned, pay double rent.',async p=>{const j=nearestFerry(p);S.dblRent=1;await moveTo(p,j);return'stop'}],
+ ['Island festival! Every other player pays you $30.',p=>{alive().filter(q=>q!==p).forEach(q=>{if(charge(q,30,p.id))log(`${q.name} pays ${p.name} $30.`)})}],
+ ['You host the regatta. Pay each player $25.',p=>pay(p,25*(alive().length-1),'each')],
+ ['Barnacles on the hull! Pay $60 into the Lucky Lagoon.',p=>pay(p,60,'pot')],
+ ['Your pearl dive pays off. Collect $100.',p=>{p.cash+=100;sfx('coin')}],
+ ['A treasure map! Sail straight to Treasure Isle.',async p=>{await moveTo(p,31);return'stop'}],
+ ['Charter a seaplane to Coral Spire.',async p=>{await moveTo(p,12);return'stop'}],
+ ['Your coconut stand turns a profit. Collect $50.',p=>{p.cash+=50;sfx('coin')}],
+ ['Storm insurance is due. Pay $50 into the Lucky Lagoon.',p=>pay(p,50,'pot')],
+ ['A sea turtle guides you forward 4 spaces.',async p=>{await move(p,4);return'stop'}],
+];
+function shuffle(a){for(let k=a.length-1;k>0;k--){const j=Math.floor(Math.random()*(k+1));[a[k],a[j]]=[a[j],a[k]]}return a}
+async function drawCard(p){
+ if(S.di>=S.deck.length){S.deck=shuffle(CARDS.map((c,k)=>k));S.di=0}
+ const c=CARDS[S.deck[S.di++]];
+ S.card=c[0];S.phase='card';log(`${p.name} opens a bottle: "${c[0]}"`);render();
+ await sleep(1700);
+ S.phase='end';
+ const r=await c[1](p);
+ if(r==='stop')return;
+ afterAction();
+}
+
+/* ---------- buy / auction ---------- */
+function buy(){const p=cur(),i=S.offer;if(S.phase!=='buy'||p.cash<T[i].p)return;p.cash-=T[i].p;S.own[i]={o:p.id,l:0,m:0};sfx('buy');log(`${p.name} buys ${T[i].n} for ${money(T[i].p)}.`);if(T[i].g&&hasSet(p.id,T[i].g))log(`${p.name} now controls the whole ${GN[T[i].g]}!`);afterAction()}
+function startAuction(){
+ const i=S.offer;const act=[];
+ for(let k=1;k<=S.players.length;k++){const q=S.players[(S.turn+k)%S.players.length];if(!q.out)act.push(q.id)}
+ S.auc={i,bid:0,lead:-1,act,k:0};S.phase='auction';log(`${T[i].n} goes to auction!`);render();
+}
+function aucBid(n){const A=S.auc,b=S.players[A.act[A.k]];if(b.cash<A.bid+n)return;A.bid+=n;A.lead=b.id;S.msg=`${b.name} bids ${money(A.bid)}.`;sfx('step');if(A.act.length===1)return aucEnd();A.k=(A.k+1)%A.act.length;render()}
+function aucPass(){const A=S.auc;A.act.splice(A.k,1);if(A.k>=A.act.length)A.k=0;
+ if(!A.act.length||(A.act.length===1&&A.lead===A.act[0]))return aucEnd();
+ if(A.act.length===1&&A.lead<0){render();return}
+ render()}
+function aucEnd(){const A=S.auc;if(A.lead>=0){const w=S.players[A.lead];w.cash-=A.bid;S.own[A.i]={o:w.id,l:0,m:0};sfx('buy');log(`${w.name} wins ${T[A.i].n} at auction for ${money(A.bid)}.`)}else log(`Nobody bids. ${T[A.i].n} stays wild.`);S.auc=null;afterAction()}
+
+/* ---------- bots ---------- */
+function val(i,pid,own){own=own||S.own;const s=T[i];let v=s.p;
+ if(s.g){const g=grp(s.g),mine=g.filter(j=>j!==i&&own[j]&&own[j].o===pid).length;if(mine===g.length-1)v*=2.1;else if(mine)v*=1.3;
+  if(g.some(j=>j!==i&&own[j]&&own[j].o!==pid))v*=.85}
+ if(s.t==='ferry')v*=1+.25*T.filter((x,j)=>x.t==='ferry'&&j!==i&&own[j]&&own[j].o===pid).length;
+ return v}
+const unowned=()=>T.filter((s,i)=>BUYABLE.has(s.t)&&!S.own[i]).length;
+function botManage(p){
+ // pay off mortgages when rich
+ for(const i of ownedBy(p.id).filter(i=>S.own[i].m).sort((a,b)=>T[b].p-T[a].p))if(p.cash-unmCost(i)>450)unmortgage(i,p);
+ let guard=40;
+ while(guard--){
+  const opts=ownedBy(p.id).filter(i=>canBuild(i,p)&&p.cash-BUILD[T[i].g]>=(unowned()>6?220:160));
+  if(!opts.length)break;
+  opts.sort((a,b)=>S.own[a].l-S.own[b].l||T[b].p-T[a].p);buildV(opts[0],p,true);
+ }
+}
+function botTradeOK(tr){
+ // tr: {a,b,ga:[],gb:[],ca,cb}; b is the bot
+ const own2=JSON.parse(JSON.stringify(S.own));tr.ga.forEach(i=>own2[i].o=tr.b);tr.gb.forEach(i=>own2[i].o=tr.a);
+ const sets=(pid,own)=>Object.keys(GC).filter(g=>grp(g).every(i=>own[i]&&own[i].o===pid)).reduce((s,g)=>s+grp(g).reduce((x,i)=>x+T[i].p,0)*1.5,0);
+ let gain=tr.ga.reduce((x,i)=>x+val(i,tr.b,own2)-(S.own[i].m?T[i].p*.55:0),0)-tr.gb.reduce((x,i)=>x+val(i,tr.b),0)+tr.ca-tr.cb;
+ gain+=sets(tr.b,own2)-sets(tr.b,S.own);
+ gain-=(sets(tr.a,own2)-sets(tr.a,S.own))*1.1;
+ if(S.players[tr.b].cash-tr.cb<60)gain-=200;
+ return gain>25;
+}
+function botSeekTrade(p){
+ S.offered=S.offered||{};
+ for(const g of Object.keys(GC)){
+  const G=grp(g),miss=G.filter(i=>!S.own[i]||S.own[i].o!==p.id);
+  if(!miss.length||miss.length>=G.length||miss.some(i=>!S.own[i]))continue;
+  const qid=S.own[miss[0]].o;if(miss.some(i=>S.own[i].o!==qid))continue;
+  const q=S.players[qid];if(q.out||G.some(i=>S.own[i].l))continue;
+  const key=p.id+'-'+g;if(!q.bot&&S.offered[key]&&S.round-S.offered[key]<4)continue;
+  const give=[[],...tradable(p.id).filter(i=>!G.includes(i)).map(i=>[i])];
+  for(const ga of give)for(const ca of [0,50,100,150,200,300,400,500,700]){
+   if(p.cash-ca<120)break;
+   const tr={a:p.id,b:qid,ga,gb:miss,ca,cb:0};
+   const mineOK=botTradeOK({a:qid,b:p.id,ga:miss,gb:ga,ca:0,cb:ca});
+   if(!mineOK)continue;
+   if(q.bot){if(botTradeOK(tr)){doTrade(tr);return true}}
+   else{S.offered[key]=S.round;S.pend=tr;S.phase='offer';log(`${p.name} has a deal for ${q.name}.`);render();return true}
+  }
+  if(!q.bot)S.offered[key]=S.round;
+ }
+ return false;
+}
+function schedule(){
+ clearTimeout(botT);
+ if(!S||S.phase==='over'||busy)return;
+ const d=turbo?0:fast?260:750;
+ if(S.phase==='auction'){if(S.players[S.auc.act[S.auc.k]].bot)botT=setTimeout(botAuction,d);return}
+ if(cur().bot&&['roll','buy','end'].includes(S.phase))botT=setTimeout(botAct,d);
+}
+function botAuction(){
+ const A=S.auc;if(!A||S.phase!=='auction')return;const b=S.players[A.act[A.k]];if(!b.bot)return;
+ const max=Math.min(val(A.i,b.id)*(unowned()>8?1:1.15),b.cash-80);
+ if(A.bid+10<=max){aucBid(A.bid+50<=max*.7?50:10)}else aucPass();
+}
+async function botAct(){
+ if(busy||!S)return;const p=cur();if(!p.bot)return;
+ if(S.phase==='roll'){
+  if(p.reef){if(p.raft){p.raft--;p.reef=0;log(`${p.name} paddles off the Reef on a life raft.`)}else if(unowned()>6&&p.cash>=300){xfer(p,50,'pot');p.reef=0;log(`${p.name} pays $50 to leave the Reef.`)}}
+  botManage(p);return doRoll();
+ }
+ if(S.phase==='buy'){const i=S.offer,s=T[i];const comp=val(i,p.id)>s.p*1.5;if(p.cash-s.p>=(comp?20:unowned()>10?60:140))buy();else startAuction();return}
+ if(S.phase==='end'){if(!S.tried){S.tried=1;if(botSeekTrade(p)){if(S.phase==='offer')return;botManage(p);render();return}}botManage(p);S.tried=0;endTurn()}
+}
+
+/* ---------- property dialog ---------- */
+function openProp(i){
+ const s=T[i];if(!BUYABLE.has(s.t)){openInfo(i);return}
+ const o=S.own[i],p=cur();
+ const mine=o&&o.o===p.id&&!p.bot&&['roll','end','buy','debt'].includes(S.phase)&&!busy;
+ let btn='';
+ if(mine){
+  btn=`<div class="row" style="justify-content:center;margin-top:14px">`;
+  if(s.t==='p')btn+=`<button class="hot" data-p="build" ${canBuild(i,p)?'':'disabled'}>${o.l>=3?'Build resort':'Build villa'} (${money(BUILD[s.g])})</button><button data-p="sell" class="ghost" ${canSell(i,p)?'':'disabled'}>Sell building (+${money(BUILD[s.g]/2)})</button>`;
+  btn+=o.m?`<button class="sun" data-p="unm" ${canUnm(i,p)?'':'disabled'}>Pay off mortgage (${money(unmCost(i))})</button>`:`<button class="ghost" data-p="mort" ${canMort(i,p)?'':'disabled'}>Mortgage (+${money(s.p/2)})</button>`;
+  btn+='</div>';
+  if(s.t==='p'&&!hasSet(p.id,s.g))btn+=`<p style="text-align:center;font-weight:700">Own all of ${GN[s.g]} to build here.</p>`;
+ }
+ showModal(`<div style="display:grid;place-items:center">${deed(i)}${o&&s.t==='p'?`<p style="font-weight:800">${o.l===4?'Resort built':o.l+' villa'+(o.l===1?'':'s')} · rent now ${money(rent(i))}</p>`:''}</div>${btn}<div class="row" style="justify-content:center;margin-top:12px"><button class="ghost" data-p="close">Close</button></div>`,e=>{
+  const a=e.target.closest('[data-p]')?.dataset.p;if(!a)return;
+  if(a==='close')return hideModal();
+  if(a==='build'&&canBuild(i,p))buildV(i,p);
+  if(a==='sell'&&canSell(i,p))sellV(i,p);
+  if(a==='mort'&&canMort(i,p))mortgage(i,p);
+  if(a==='unm'&&canUnm(i,p))unmortgage(i,p);
+  render();openProp(i);
+ });
+}
+function openInfo(i){
+ const t={go:'Collect $200 every time you sail past Harbor.',card:'Draw a message in a bottle: treasure, pirates, storms or a lucky tow.',tax:`Pay ${money(T[i].a||0)} into the Lucky Lagoon.`,reef:'Stranded here? Roll doubles, pay $50, or use a life raft. After three tries you pay $50 and sail on.',lagoon:`Every fee and fine lands here. Whoever stops here scoops the lot. It holds ${money(S?S.pot:0)} right now.`,kraken:'Land here and the Kraken throws you onto Shipwreck Reef.'}[T[i].t];
+ showModal(`<h2>${T[i].n}</h2><div style="display:flex;gap:16px;align-items:center"><div style="width:90px;flex:none">${ICON[T[i].t]}</div><p style="font-weight:700;font-size:17px">${t}</p></div><div class="row" style="justify-content:flex-end"><button class="ghost" data-p="close">Close</button></div>`,e=>{if(e.target.closest('[data-p]'))hideModal()});
+}
+let modalH=null;
+function showModal(h,fn){$('#modal').innerHTML=h;modalH=fn;$('#ov').classList.add('show')}
+function hideModal(){$('#ov').classList.remove('show');modalH=null}
+$('#modal').addEventListener('click',e=>modalH&&modalH(e));
+$('#ov').addEventListener('click',e=>{if(e.target.id==='ov'&&S)hideModal()});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&S&&$('#ov').classList.contains('show'))hideModal()});
+
+/* ---------- trade ---------- */
+function tradable(pid){return ownedBy(pid).filter(i=>T[i].t!=='p'||grp(T[i].g).every(j=>!S.own[j]||!S.own[j].l))}
+function openTrade(partner){
+ const p=cur(),others=alive().filter(q=>q!==p);if(!others.length)return;
+ const q=partner!=null?S.players[partner]:others[0];
+ const list=(pid,side)=>tradable(pid).map(i=>`<label><input type="checkbox" id="t${side}${i}" data-s="${side}" value="${i}"><i style="background:${T[i].g?GC[T[i].g]:'#ccc'}"></i>${T[i].n}${S.own[i].m?' (mortgaged)':''}</label>`).join('')||'<p>Nothing tradable.</p>';
+ showModal(`<h2>Trade</h2><div class="row"><span style="font-weight:800">Trade with</span><select id="t-who">${others.map(o=>`<option value="${o.id}" ${o===q?'selected':''}>${esc(o.name)}${o.bot?' (bot)':''}</option>`).join('')}</select></div>
+ <div class="tcols"><div class="tcol"><h3>You give</h3>${list(p.id,'a')}<label>Cash <input type="number" id="t-ca" min="0" max="${p.cash}" step="10" value="0"></label></div>
+ <div class="tcol"><h3>${esc(q.name)} gives</h3>${list(q.id,'b')}<label>Cash <input type="number" id="t-cb" min="0" max="${q.cash}" step="10" value="0"></label></div></div>
+ <p id="t-res" style="font-weight:800;min-height:1.4em"></p>
+ <div class="row" style="justify-content:flex-end"><button class="ghost" data-t="close">Close</button><button class="hot" data-t="go">Propose deal</button></div>`,e=>{
+  const a=e.target.closest('[data-t]')?.dataset.t;if(!a)return;
+  if(a==='close')return hideModal();
+  const ga=[...document.querySelectorAll('[data-s=a]:checked')].map(x=>+x.value),gb=[...document.querySelectorAll('[data-s=b]:checked')].map(x=>+x.value);
+  const ca=Math.max(0,Math.min(p.cash,+$('#t-ca').value||0)),cb=Math.max(0,Math.min(q.cash,+$('#t-cb').value||0));
+  const tr={a:p.id,b:q.id,ga,gb,ca,cb};
+  if(!ga.length&&!gb.length&&!ca&&!cb){$('#t-res').textContent='Add something to the deal first.';return}
+  if(q.bot){if(botTradeOK(tr)){doTrade(tr);hideModal()}else $('#t-res').textContent=`${q.name} shakes their head. Sweeten the deal?`;return}
+  showModal(`<h2>${esc(q.name)}, a deal for you</h2><p style="font-weight:700">Pass the device to ${esc(q.name)}.</p><p><b>${esc(p.name)} gives:</b> ${[...ga.map(i=>T[i].n),ca?money(ca):''].filter(Boolean).join(', ')||'nothing'}</p><p><b>${esc(q.name)} gives:</b> ${[...gb.map(i=>T[i].n),cb?money(cb):''].filter(Boolean).join(', ')||'nothing'}</p><div class="row" style="justify-content:flex-end"><button class="ghost" data-t="no">Decline</button><button class="hot" data-t="yes">Accept</button></div>`,e2=>{
+   const b=e2.target.closest('[data-t]')?.dataset.t;if(b==='yes'){doTrade(tr);hideModal()}else if(b==='no'){log(`${q.name} declines the trade.`);hideModal();render()}});
+ });
+ $('#t-who').addEventListener('change',e=>openTrade(+e.target.value));
+}
+function doTrade(tr){const A=S.players[tr.a],B=S.players[tr.b];tr.ga.forEach(i=>S.own[i].o=B.id);tr.gb.forEach(i=>S.own[i].o=A.id);A.cash+=tr.cb-tr.ca;B.cash+=tr.ca-tr.cb;sfx('buy');log(`${A.name} and ${B.name} shake on a trade.`);render()}
+
+/* ---------- setup ---------- */
+const DEF=[{k:'h',n:'You',t:'boat'},{k:'b',n:'Captain Coral',t:'crab'},{k:'b',n:'Old Shellby',t:'turtle'},{k:'o',n:'Mara Tide',t:'octo'}];
+function openSetup(){
+ let seats=DEF.map(x=>({...x}));
+ try{const pv=JSON.parse(localStorage.getItem(KEY+'-seats'));if(Array.isArray(pv)&&pv.length===4)seats=pv}catch(e){}
+ const draw=()=>{
+  showModal(`<h2>Set sail</h2><p style="font-weight:700;margin:0">Two to four captains. Buy islands, build villas and resorts, and be the last tycoon afloat.</p>
+  ${(()=>{let ci=0;return seats.map(s=>s.k==='o'?'#8aa':PCOL[ci++])})().map((c,k)=>[seats[k],k,c]).map(([s,k,c])=>`<div class="seat ${s.k==='o'?'off':''}"><div class="seg">${[['h','Human'],['b','Bot'],['o','Off']].map(([v,l])=>`<button data-s="seg" data-k="${k}" data-v="${v}" class="${s.k===v?'on':''}">${l}</button>`).join('')}</div><input id="seat-name-${k}" value="${esc(s.n)}" maxlength="16" aria-label="Captain ${k+1} name"><div class="toks">${Object.keys(TOK).map(t=>`<button data-s="tok" data-k="${k}" data-v="${t}" class="${s.t===t?'on':''}" style="--pc:${c}" aria-label="${TOKN[t]}" title="${TOKN[t]}">${tok(t,c)}</button>`).join('')}</div></div>`).join('')}
+  <details><summary>How to play</summary><ul class="rules">
+  <li>Roll and sail clockwise. Pass Harbor for $200.</li>
+  <li>Land on a free island, ferry or lighthouse to buy it, or send it to auction.</li>
+  <li>Own a whole island group to double its rent and build up to 3 villas, then a resort. Build evenly.</li>
+  <li>Ferries pay more the more you own. Lighthouses charge 4× the dice, or 10× for both.</li>
+  <li>Fees and fines pile up in the Lucky Lagoon. Land there to grab the lot.</li>
+  <li>The Kraken and three doubles in a row strand you on Shipwreck Reef.</li>
+  <li>Short on cash? Sell buildings or mortgage. Can't pay? You're sunk.</li></ul></details>
+  <p id="s-err" style="color:#c2361b;font-weight:800;min-height:1.2em"></p>
+  <div class="row" style="justify-content:flex-end">${S?'<button class="ghost" data-s="close">Back to game</button>':''}<button class="hot" data-s="go" style="font-size:19px">Start game</button></div>`,e=>{
+   const b=e.target.closest('[data-s]');if(!b)return;
+   seats.forEach((s,k)=>{const el=$('#seat-name-'+k);if(el)s.n=el.value});
+   const k=+b.dataset.k;
+   if(b.dataset.s==='seg'){seats[k].k=b.dataset.v;draw()}
+   if(b.dataset.s==='tok'){seats[k].t=b.dataset.v;draw()}
+   if(b.dataset.s==='close')hideModal();
+   if(b.dataset.s==='go'){const on=seats.filter(s=>s.k!=='o');if(on.length<2){$('#s-err').textContent='You need at least two captains.';return}try{localStorage.setItem(KEY+'-seats',JSON.stringify(seats))}catch(e){}newGame(seats);hideModal()}
+  });
+ };
+ draw();
+}
+function newGame(seats){
+ const players=seats.map((s,k)=>({...s,k0:k})).filter(s=>s.k!=='o').map((s,id)=>({id,name:(s.n||'').trim()||'Captain '+(id+1),tok:s.t,bot:s.k==='b',cash:1500,pos:0,reef:0,reefT:0,raft:0,out:0}));
+ // keep seat colors stable by index in players array
+ S={players,own:{},turn:0,phase:'roll',dice:[3,4],sum:7,dbl:0,again:false,pot:0,deck:shuffle(CARDS.map((c,k)=>k)),di:0,log:[],msg:'',round:1,offer:null,auc:null,debt:null,card:''};
+ log(`Fair winds! ${players[0].name} take${players[0].name==='You'?'':'s'} the helm first.`);
+ $('#tokens').innerHTML='';busy=false;render();
+}
+
+/* ---------- actions ---------- */
+$('#act').addEventListener('click',async e=>{
+ const b=e.target.closest('[data-a]');if(!b||!S)return;const a=b.dataset.a,p=cur();
+ if(a==='new')return openSetup();
+ if(a==='bid')return aucBid(+b.dataset.n);
+ if(a==='pass')return aucPass();
+ if((a==='oyes'||a==='ono')&&S.phase==='offer'){const tr=S.pend;S.pend=null;S.phase='end';if(a==='oyes')doTrade(tr);else{log(`${S.players[tr.b].name} declines.`);render()}return}
+ if(p.bot||busy)return;
+ if(a==='roll')return doRoll();
+ if(a==='payreef'&&p.cash>=50){xfer(p,50,'pot');p.reef=0;log(`${p.name} pays $50 and sails off the Reef.`);render()}
+ if(a==='raft'&&p.raft){p.raft--;p.reef=0;log(`${p.name} paddles off the Reef on a life raft.`);render()}
+ if(a==='trade')openTrade();
+ if(a==='buy')buy();
+ if(a==='auction')startAuction();
+ if(a==='end')endTurn();
+ if(a==='paydebt'&&S.debt&&p.cash>=S.debt.amt){const d=S.debt;xfer(p,d.amt,d.to);S.debt=null;log(`${p.name} pays ${money(d.amt)}.`);S.phase='end';if(d.then&&d.then.move){busy=true;render();await move(p,d.then.move);busy=false;render()}else afterAction()}
+ if(a==='bankrupt'&&S.debt)bankrupt(p,S.debt.to);
+});
+$('#board').addEventListener('click',e=>{const c=e.target.closest('.cell');if(c&&S)openProp(+c.dataset.i)});
+$('#board').addEventListener('keydown',e=>{const c=e.target.closest('.cell');if(c&&S&&(e.key==='Enter'||e.key===' ')){e.preventDefault();openProp(+c.dataset.i)}});
+$('#players').addEventListener('click',e=>{const c=e.target.closest('.chip');if(c)openProp(+c.dataset.i)});
+$('#b-new').addEventListener('click',openSetup);
+$('#b-speed').addEventListener('click',e=>{fast=!fast;e.target.textContent='Bots: '+(fast?'fast':'normal');try{localStorage.setItem(KEY+'-fast',fast?'1':'')}catch(_){}});
+$('#b-snd').addEventListener('click',e=>{sound=!sound;e.target.textContent='Sound: '+(sound?'on':'off');try{localStorage.setItem(KEY+'-snd',sound?'':'off')}catch(_){}});
+
+/* ---------- boot ---------- */
+window.__isle={get S(){return S},set turbo(v){turbo=v},newGame,render};
+function start(data){
+ buildBoard();
+ try{fast=localStorage.getItem(KEY+'-fast')==='1';sound=localStorage.getItem(KEY+'-snd')!=='off'}catch(e){}
+ $('#b-speed').textContent='Bots: '+(fast?'fast':'normal');$('#b-snd').textContent='Sound: '+(sound?'on':'off');
+ let st=data&&data.s?data.s:null;
+ if(!st){try{st=localStorage.getItem(KEY)}catch(e){}}
+ if(st){try{S=JSON.parse(st);if(S.phase==='card')S.phase='end';render();return}catch(e){S=null}}
+ // first visit: show a demo board behind the setup
+ newGame(DEF);openSetup();
+}
+window.claude?.hot?.snapshot?.(()=>({s:saved}));
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
